@@ -7,7 +7,7 @@ export default function AlbumCard({ album, priority = false }: { album: AlbumIte
   const href = albumHref(album);
   return (
     <article className="group min-w-0">
-      <Link href={href} className="relative block aspect-[4/5] overflow-hidden rounded-xl bg-white/[0.04] ring-1 ring-white/[0.06] transition group-hover:ring-fuchsia-500/40">
+      <Link href={href} data-pop className="relative block aspect-[4/5] overflow-hidden rounded-xl bg-white/[0.04] ring-1 ring-white/[0.06] transition group-hover:ring-fuchsia-500/40">
         {album.coverUrl && (
           // eslint-disable-next-line @next/next/no-img-element
           <img

@@ -40,6 +40,7 @@ export default function VideoCard({ video, priority = false }: { video: TubeItem
     <article className="group min-w-0">
       <Link
         href={href}
+        data-pop
         className="relative -mx-3 block aspect-video overflow-hidden bg-white/[0.04] min-[480px]:mx-0 min-[480px]:rounded-xl ring-1 ring-white/[0.06] transition group-hover:ring-fuchsia-500/40"
         onMouseEnter={start}
         onMouseLeave={stop}
@@ -86,7 +87,7 @@ export default function VideoCard({ video, priority = false }: { video: TubeItem
         )}
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 text-sm font-medium sm:text-[13px] leading-snug text-white/90 group-hover:text-white">
-            <Link href={href}>{video.title}</Link>
+            <Link href={href} data-pop>{video.title}</Link>
           </h3>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-white/45">
             {video.uploader && (

@@ -10,7 +10,7 @@ import { apiFetch } from "../../../lib/api";
  * número (el data-zoneid del código). Un espacio vacío no se muestra.
  */
 
-type Slot = "homeFeed" | "homeCamsDesktop" | "homeCamsMobile" | "listing" | "stories" | "liveGate" | "profile";
+type Slot = "homeFeed" | "homeCamsDesktop" | "homeCamsMobile" | "listing" | "stories" | "liveGate" | "profile" | "videoPreroll" | "popunder";
 type Config = { enabled: boolean; zones: Record<Slot, string | null> };
 
 const SLOTS: { key: Slot; label: string; format: string; where: string }[] = [
@@ -21,11 +21,13 @@ const SLOTS: { key: Slot; label: string; format: string; where: string }[] = [
   { key: "liveGate", label: "Paso a En Vivo", format: "Rectangle 300x250", where: "Pantalla de 5 s antes de ir a las cámaras (live.uzeed.cl)" },
   { key: "profile", label: "Ficha de perfil", format: "Rectangle 300x250", where: "Bajo las fotos de cada perfil" },
   { key: "listing", label: "Listados", format: "Rectangle 300x250", where: "/escorts, /hombres, comunas y etiquetas (tras el perfil 8 y cada 16, máx. 6)" },
+  { key: "videoPreroll", label: "Hot — anuncio antes del video", format: "In-Stream (VAST)", where: "Antes de cada video de /videos; se puede saltar a los 3 s" },
+  { key: "popunder", label: "Hot — popunder", format: "Popunder", where: "Uno cada 2 clics en videos o fotos de la sección Hot" },
 ];
 
 export default function AdminAnunciosPage() {
   const [enabled, setEnabled] = useState(false);
-  const [zones, setZones] = useState<Record<Slot, string>>({ homeFeed: "", homeCamsDesktop: "", homeCamsMobile: "", listing: "", stories: "", liveGate: "", profile: "" });
+  const [zones, setZones] = useState<Record<Slot, string>>({ homeFeed: "", homeCamsDesktop: "", homeCamsMobile: "", listing: "", stories: "", liveGate: "", profile: "", videoPreroll: "", popunder: "" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -42,6 +44,8 @@ export default function AdminAnunciosPage() {
           stories: cfg.zones.stories ?? "",
           liveGate: cfg.zones.liveGate ?? "",
           profile: cfg.zones.profile ?? "",
+          videoPreroll: cfg.zones.videoPreroll ?? "",
+          popunder: cfg.zones.popunder ?? "",
         });
       })
       .catch(() => setMsg({ ok: false, text: "No se pudo cargar la configuración." }))

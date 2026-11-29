@@ -88,6 +88,7 @@ export default function PhotoGallery({ photos, title }: { photos: AlbumPhoto[]; 
             key={p.id}
             type="button"
             onClick={() => setOpen(i)}
+            data-pop
             className="group relative aspect-[4/5] overflow-hidden rounded-md bg-white/[0.04] sm:rounded-lg"
             aria-label={`Ver foto ${i + 1} de ${photos.length}`}
           >

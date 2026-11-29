@@ -17,16 +17,16 @@ import useMe from "../../hooks/useMe";
  *   llega el anuncio.
  */
 
-export type AdSlotName = "homeFeed" | "homeCamsDesktop" | "homeCamsMobile" | "listing" | "stories" | "liveGate" | "profile";
+export type AdSlotName = "homeFeed" | "homeCamsDesktop" | "homeCamsMobile" | "listing" | "stories" | "liveGate" | "profile" | "videoPreroll" | "popunder";
 
 type AdsConfig = { enabled: boolean; zones: Partial<Record<AdSlotName, string | null>> };
 
 const PROVIDER_SRC = "https://a.magsrv.com/ad-provider.js";
 const INS_CLASS = "eas6a97888e2";
-const NO_ADS_PROFILE_TYPES = new Set(["PROFESSIONAL", "ESTABLISHMENT", "SHOP"]);
+export const NO_ADS_PROFILE_TYPES = new Set(["PROFESSIONAL", "ESTABLISHMENT", "SHOP"]);
 
 let configPromise: Promise<AdsConfig | null> | null = null;
-function loadAdsConfig() {
+export function loadAdsConfig() {
   if (!configPromise) {
     configPromise = cachedApiFetch<AdsConfig>("/ads/config").catch(() => null);
   }

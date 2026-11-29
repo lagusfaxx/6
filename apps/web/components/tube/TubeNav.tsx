@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search, Upload, LayoutDashboard, PlayCircle, Images } from "lucide-react";
 import { TUBE_CATEGORIES } from "../../lib/tube";
+import HotPopunder from "../ads/HotPopunder";
 
 export type HotMode = "videos" | "fotos";
 
@@ -67,6 +68,7 @@ export default function TubeNav({
           </button>
         </form>
       </div>
+      <HotPopunder />
       <nav aria-label="Categorías" className="-mx-3 mt-2.5 flex gap-2 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:mt-3 sm:px-0 [&::-webkit-scrollbar]:hidden">
         <Link
           href={base}

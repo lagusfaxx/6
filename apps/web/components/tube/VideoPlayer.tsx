@@ -1,11 +1,21 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Play } from "lucide-react";
 import { getApiBase, resolveMediaUrl } from "../../lib/api";
+import VastPreroll from "../ads/VastPreroll";
+import useAdZone from "../ads/useAdZone";
 
 /** Segundos de reproducción antes de contar la vista (como los tubes grandes). */
 const VIEW_AFTER_SEC = 5;
 
+type Phase = "poster" | "ad" | "content";
+
+/**
+ * Reproductor de UZEED Hot. Flujo: portada con ▶ → anuncio previo de
+ * ExoClick (si corresponde; se salta a los 3 s) → video. El toque en ▶ es el
+ * gesto que permite reproducir el anuncio y el video con sonido.
+ */
 export default function VideoPlayer({
   videoId,
   title,
@@ -21,10 +31,13 @@ export default function VideoPlayer({
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const counted = useRef(false);
+  const [phase, setPhase] = useState<Phase>("poster");
+  const { zoneId } = useAdZone("videoPreroll");
 
+  /* Conteo de la vista tras 5 s reales de reproducción (sólo videos propios). */
   useEffect(() => {
     const el = ref.current;
-    if (!el || !videoUrl) return;
+    if (!el || !videoUrl || phase !== "content") return;
     let watched = 0;
     let last = 0;
     const onTime = () => {
@@ -43,37 +56,58 @@ export default function VideoPlayer({
       }
     };
     el.addEventListener("timeupdate", onTime);
+    el.play().catch(() => undefined);
     return () => el.removeEventListener("timeupdate", onTime);
-  }, [videoId, videoUrl]);
+  }, [videoId, videoUrl, phase]);
+
+  const start = () => setPhase(zoneId ? "ad" : "content");
+  const posterSrc = resolveMediaUrl(poster);
+  const embedSrc = embedUrl ? `${embedUrl}${embedUrl.includes("?") ? "&" : "?"}autoplay=1` : null;
 
   return (
     <div className="relative -mx-3 aspect-video overflow-hidden bg-black sm:mx-0 sm:rounded-2xl sm:ring-1 sm:ring-white/[0.07]">
-      {videoUrl ? (
-        <video
-          ref={ref}
-          src={resolveMediaUrl(videoUrl) || undefined}
-          poster={resolveMediaUrl(poster) || undefined}
-          controls
-          playsInline
-          preload="metadata"
-          controlsList="nodownload"
-          onContextMenu={(e) => e.preventDefault()}
-          className="h-full w-full"
-          aria-label={title}
-        />
-      ) : embedUrl ? (
-        <iframe
-          src={embedUrl}
-          title={title}
-          className="absolute inset-0 h-full w-full"
-          allow="autoplay; fullscreen; picture-in-picture"
-          allowFullScreen
-          referrerPolicy="no-referrer-when-downgrade"
-          loading="eager"
-        />
-      ) : (
-        <div className="flex h-full items-center justify-center text-sm text-white/50">Video no disponible</div>
+      {phase === "poster" && (videoUrl || embedUrl) && (
+        <button type="button" onClick={start} className="group absolute inset-0 h-full w-full" aria-label={`Reproducir ${title}`}>
+          {posterSrc && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={posterSrc} alt="" className="h-full w-full object-cover" />
+          )}
+          <span className="absolute inset-0 bg-black/25 transition group-hover:bg-black/10" />
+          <span className="absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-gradient-to-br from-fuchsia-500 to-violet-600 shadow-glow-fuchsia transition group-hover:scale-110 sm:h-20 sm:w-20">
+            <Play className="ml-1 h-7 w-7 fill-white text-white sm:h-9 sm:w-9" />
+          </span>
+        </button>
       )}
+
+      {phase === "ad" && zoneId && <VastPreroll zoneId={zoneId} skipAfter={3} onDone={() => setPhase("content")} />}
+
+      {phase === "content" &&
+        (videoUrl ? (
+          <video
+            ref={ref}
+            src={resolveMediaUrl(videoUrl) || undefined}
+            poster={posterSrc || undefined}
+            controls
+            playsInline
+            autoPlay
+            preload="auto"
+            controlsList="nodownload"
+            onContextMenu={(e) => e.preventDefault()}
+            className="h-full w-full"
+            aria-label={title}
+          />
+        ) : embedSrc ? (
+          <iframe
+            src={embedSrc}
+            title={title}
+            className="absolute inset-0 h-full w-full"
+            allow="autoplay; fullscreen; picture-in-picture"
+            allowFullScreen
+            referrerPolicy="no-referrer-when-downgrade"
+          />
+        ) : null)}
+
+      {!videoUrl && !embedUrl && <div className="flex h-full items-center justify-center text-sm text-white/50">Video no disponible</div>}
     </div>
   );
 }
