@@ -8,11 +8,11 @@ export default function AlbumRail({ albums, title = "Álbumes de fotos", href = 
   if (!albums.length) return null;
   return (
     <section aria-label={title} className="my-6 rounded-2xl border border-white/[0.06] bg-gradient-to-br from-fuchsia-950/25 via-transparent to-violet-950/20 py-4 sm:my-8">
-      <div className="mb-3 flex items-center justify-between px-3 sm:px-4">
-        <h2 className="flex items-center gap-2 text-base font-bold sm:text-lg">
-          <Images className="h-5 w-5 text-fuchsia-400" /> {title}
+      <div className="mb-3 flex items-center justify-between gap-3 px-3 sm:px-4">
+        <h2 className="flex min-w-0 items-center gap-2 text-base font-bold sm:text-lg">
+          <Images className="h-5 w-5 shrink-0 text-fuchsia-400" /> <span className="truncate">{title}</span>
         </h2>
-        <Link href={href} className="inline-flex items-center gap-0.5 text-sm font-semibold text-fuchsia-300 hover:text-fuchsia-200">
+        <Link href={href} className="inline-flex shrink-0 items-center gap-0.5 text-sm font-semibold text-fuchsia-300 hover:text-fuchsia-200">
           Ver todos <ChevronRight className="h-4 w-4" />
         </Link>
       </div>

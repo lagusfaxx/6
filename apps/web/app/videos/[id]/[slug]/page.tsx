@@ -117,7 +117,7 @@ export default async function WatchPage({ params }: Props) {
   ];
 
   return (
-    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 text-white sm:px-6 md:mx-0 md:mt-0 md:rounded-2xl">
+    <div className="min-h-screen bg-[#050508] px-3 pb-16 text-white sm:px-6">
       <TubeNav activeCategory={v.category?.slug} />
       <nav aria-label="Ruta" className="mb-3 hidden text-xs text-white/40 sm:block">
         <Link href="/videos" className="hover:text-white">Videos</Link>

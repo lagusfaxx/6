@@ -86,7 +86,7 @@ const mobileShopItems: NavItem[] = [
   { href: "/cuenta", label: "Cuenta", icon: User, protected: true },
 ];
 
-export default function Nav() {
+export default function Nav({ hideSidebar = false }: { hideSidebar?: boolean } = {}) {
   const pathname = usePathname() || "/";
   const { me } = useMe();
   const isAuthed = Boolean(me?.user?.id);
@@ -143,8 +143,8 @@ export default function Nav() {
 
   return (
     <>
-      {/* ── Desktop Sidebar ── */}
-      <aside className="hidden md:flex h-screen sticky top-0 w-[240px] shrink-0 flex-col border-r border-white/[0.07] bg-[#08090f]/80 backdrop-blur-2xl">
+      {/* ── Desktop Sidebar ── (en Hot no va: la sección tiene su propio marco) */}
+      <aside className={`${hideSidebar ? "hidden" : "hidden md:flex"} h-screen sticky top-0 w-[240px] shrink-0 flex-col border-r border-white/[0.07] bg-[#08090f]/80 backdrop-blur-2xl`}>
         {/* Subtle gradient glow at top */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-fuchsia-500/[0.04] to-transparent" />
 

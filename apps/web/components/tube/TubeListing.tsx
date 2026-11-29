@@ -23,7 +23,7 @@ type Props = {
 };
 
 /** Página de listado SSR: H1, intro, grilla, paginación y JSON-LD. */
-const RAIL_AFTER = 8;
+const RAIL_AFTER = 4;
 
 export default function TubeListing({ h1, intro, videos, page, hasMore, sort, q, activeCategory, hrefFor, breadcrumbs, footer, rail }: Props) {
   const ld = [
@@ -41,7 +41,7 @@ export default function TubeListing({ h1, intro, videos, page, hasMore, sort, q,
   ];
 
   return (
-    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 text-white sm:px-6 md:mx-0 md:mt-0 md:rounded-2xl">
+    <div className="min-h-screen bg-[#050508] px-3 pb-16 text-white sm:px-6">
       <TubeNav q={q} activeCategory={activeCategory} />
       <header className="mb-4 flex flex-col gap-3 sm:mb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
