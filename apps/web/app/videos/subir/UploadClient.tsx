@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import TubeNav from "../../../components/tube/TubeNav";
 import { useRef, useState } from "react";
 import { Film, Loader2, UploadCloud, CheckCircle2, X } from "lucide-react";
 import { getApiBase } from "../../../lib/api";
@@ -193,7 +194,8 @@ export default function UploadClient() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 pt-4 text-white sm:px-6 sm:pt-6 md:mx-0 md:mt-0 md:rounded-2xl">
+    <div className="min-h-screen bg-[#050508] px-3 pb-16 text-white sm:px-6">
+      <TubeNav />
       <div className="mx-auto max-w-5xl">
         <div className="mb-6 flex items-center justify-between gap-3">
           <div>

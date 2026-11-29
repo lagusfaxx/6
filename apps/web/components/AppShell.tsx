@@ -57,6 +57,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   const isHome = pathname === "/";
 
+  const isHotRoute =
+    pathname === "/videos" ||
+    pathname.startsWith("/videos/") ||
+    pathname === "/fotos" ||
+    pathname.startsWith("/fotos/") ||
+    HOT_LANDING_PATHS.includes(pathname);
+
   // /cerca: mapa inmersivo a pantalla completa — sin paddings del main ni footer
   const isCercaRoute = pathname === "/cerca";
 
@@ -173,6 +180,30 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </main>
           {trialNudge}
         </div>
+      </LocationFilterProvider>
+    );
+  }
+
+  /* UZEED Hot (videos, fotos y sus landings): marco propio. Sin la barra
+     superior ni el menú lateral de UZEED; la cabecera de Hot ocupa todo el
+     ancho (la dibuja cada página). En el teléfono queda la barra de abajo
+     para volver al resto del sitio. */
+  if (isHotRoute) {
+    return (
+      <LocationFilterProvider>
+        <ForumNotificationProvider>
+          <ChatNotificationProvider>
+            <div style={iosTextSizeFix} className="min-h-[100svh] w-full bg-[#050508] text-white">
+              <Nav hideSidebar />
+              <ScrollToTop />
+              {deferredReady && <PushNotificationsManager />}
+              {deferredReady && <PresenceHeartbeat />}
+              <main className="pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
+              <Footer />
+              {trialNudge}
+            </div>
+          </ChatNotificationProvider>
+        </ForumNotificationProvider>
       </LocationFilterProvider>
     );
   }

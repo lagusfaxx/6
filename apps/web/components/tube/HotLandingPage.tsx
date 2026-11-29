@@ -68,7 +68,7 @@ export default async function HotLandingPage({ landing: l }: { landing: HotLandi
   ];
 
   return (
-    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 text-white sm:px-6 md:mx-0 md:mt-0 md:rounded-2xl">
+    <div className="min-h-screen bg-[#050508] px-3 pb-16 text-white sm:px-6">
       <TubeNav activeCategory={l.videoQuery.category} />
       <header className="mb-5 max-w-4xl">
         <h1 className="text-2xl font-black tracking-tight sm:text-4xl">{l.h1}</h1>
@@ -91,9 +91,9 @@ export default async function HotLandingPage({ landing: l }: { landing: HotLandi
         </Link>
       )}
 
-      <VideoGrid videos={list.slice(0, 8)} />
+      <VideoGrid videos={list.slice(0, 4)} />
       <AlbumRail albums={(albums?.albums || []).slice(0, 14)} title="Fotos" href={l.albumQuery.category ? `/fotos/categoria/${l.albumQuery.category}` : "/fotos"} />
-      <VideoGrid videos={list.slice(8)} />
+      <VideoGrid videos={list.slice(4)} />
 
       <div className="mt-8 flex justify-center">
         <Link href={moreHref} className="rounded-full bg-gradient-to-r from-fuchsia-600 to-violet-600 px-6 py-3 text-sm font-bold shadow-glow-fuchsia hover:brightness-110">

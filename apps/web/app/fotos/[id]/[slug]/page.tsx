@@ -53,7 +53,7 @@ export default async function AlbumPage({ params }: Props) {
   };
 
   return (
-    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 text-white sm:px-6 md:mx-0 md:mt-0 md:rounded-2xl">
+    <div className="min-h-screen bg-[#050508] px-3 pb-16 text-white sm:px-6">
       <TubeNav mode="fotos" />
       <nav aria-label="Ruta" className="mb-2 text-xs text-white/40">
         <Link href="/fotos" className="hover:text-white">Fotos</Link> › <span className="text-white/60">{a.title}</span>

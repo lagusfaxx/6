@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import TubeNav from "../../../components/tube/TubeNav";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Eye, ThumbsUp, Film, Wallet, Users, Upload, Trash2, EyeOff, Globe, Loader2, TrendingUp, TrendingDown } from "lucide-react";
 import { apiFetch, resolveMediaUrl } from "../../../lib/api";
@@ -94,7 +95,8 @@ export default function CreatorDashboard() {
   }, [stats]);
 
   return (
-    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 pt-4 text-white sm:px-6 sm:pt-6 md:mx-0 md:mt-0 md:rounded-2xl">
+    <div className="min-h-screen bg-[#050508] px-3 pb-16 text-white sm:px-6">
+      <TubeNav />
       <div className="mx-auto max-w-6xl">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>

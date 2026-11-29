@@ -13,6 +13,7 @@ import useMe from "../hooks/useMe";
 import { useDiscreet } from "../components/DiscreetProvider";
 import { DISCREET_BRAND, discreetLabel } from "../lib/discreet";
 import { toHomeProfile, type HomeProfile } from "../components/home/ProfileCard";
+import type { AlbumItem } from "../lib/tube";
 
 const Stories = dynamic(() => import("../components/Stories"), { ssr: false });
 const ProfilePreviewModal = dynamic(() => import("../components/ProfilePreviewModal"), { ssr: false });
@@ -21,6 +22,7 @@ const LiveCamsSection = dynamic(() => import("../components/home/LiveCamsSection
 const HomeMapSection = dynamic(() => import("../components/home/HomeMapSection"), { ssr: false });
 const NovedadesCarousel = dynamic(() => import("../components/home/NovedadesCarousel"), { ssr: false });
 const DestacadasGrid = dynamic(() => import("../components/home/DestacadasGrid"), { ssr: false });
+const AlbumRail = dynamic(() => import("../components/tube/photos/AlbumRail"), { ssr: false });
 const ContentPackToast = dynamic(() => import("../components/home/ContentPackToast"), { ssr: false });
 
 import {
@@ -187,6 +189,23 @@ export default function HomeClient() {
   const [recentLoading, setRecentLoading] = useState(true);
   const { me } = useMe();
   const { discreet } = useDiscreet();
+
+  /* Álbumes populares de UZEED Hot: se piden cuando el navegador queda
+     libre, para no competir con los perfiles del inicio. */
+  const [hotAlbums, setHotAlbums] = useState<AlbumItem[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      apiFetch<{ albums: AlbumItem[] }>("/tube/albums?sort=populares")
+        .then((r) => alive && setHotAlbums((r?.albums ?? []).slice(0, 14)))
+        .catch(() => undefined);
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(load, { timeout: 4000 });
+    else setTimeout(load, 2500);
+    return () => {
+      alive = false;
+    };
+  }, []);
   const [previewProfile, setPreviewProfile] = useState<any>(null);
   const isAuthed = Boolean(me?.user?.id);
 
@@ -524,6 +543,13 @@ export default function HomeClient() {
 
         {/* ═══ DESTACADAS — perfiles con la Destacada vigente, en chico ═══ */}
         {spotlight.length > 0 && <DestacadasGrid profiles={spotlight} title="Destacadas" mini />}
+
+        {/* ═══ UZEED HOT — álbumes de fotos populares (no en modo discreto) ═══ */}
+        {!discreet && hotAlbums.length > 0 && (
+          <div className="-mx-4 sm:mx-0">
+            <AlbumRail albums={hotAlbums} title="Álbumes de fotos populares" href="/fotos" />
+          </div>
+        )}
 
         {/* ═══ CTA PUBLÍCATE ═══ */}
         {!isAuthed && (
