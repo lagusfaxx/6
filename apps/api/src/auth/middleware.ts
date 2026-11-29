@@ -60,6 +60,10 @@ const PUBLIC_PREFIXES = [
   "/notifications/email/unsubscribe", // ✅ baja desde el enlace del correo (el HMAC es la autorización)
   "/face-verification", // ✅ enlace de verificación facial (el token del enlace es la autorización)
   "/ads/config",        // ✅ interruptor y zonas de los anuncios (ExoClick)
+  "/tube/categories",   // ✅ UZEED Videos: categorías
+  "/tube/videos",       // ✅ UZEED Videos: listado, detalle, vistas (react exige sesión adentro)
+  "/tube/channel",      // ✅ UZEED Videos: canal público de quien sube
+  "/tube/sitemap",      // ✅ UZEED Videos: URLs para el sitemap
 ];
 
 /**

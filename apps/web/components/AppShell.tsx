@@ -74,6 +74,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
        las subrutas (una tienda, un perfil) son páginas de detalle y siguen con
        la flecha flotante. */
     pathname.startsWith("/escorts/") ||
+    /* UZEED Videos trae su propia barra (logo, buscador y categorías). */
+    pathname === "/videos" ||
+    pathname.startsWith("/videos/") ||
     /* Moteles: las landings por comuna y las fichas traen su ruta de migas. */
     pathname.startsWith("/moteles/") ||
     pathname.startsWith("/motel/") ||

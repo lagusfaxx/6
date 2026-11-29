@@ -26,9 +26,11 @@ export default function robots(): MetadataRoute.Robots {
         "/calificar",
         "/perfil",
         "/live/studio",
+        "/videos/subir",
+        "/videos/mis-videos",
         "/*?sort=*",
       ],
     },
-    sitemap: "https://uzeed.cl/sitemap.xml",
+    sitemap: ["https://uzeed.cl/sitemap.xml", "https://uzeed.cl/videos/sitemap.xml"],
   };
 }

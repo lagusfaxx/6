@@ -18,6 +18,7 @@ import {
   Radio,
   HelpCircle,
   ShieldCheck,
+  PlayCircle,
 } from "lucide-react";
 import useMe from "../hooks/useMe";
 import { canOpenAdmin, isTeamStaff } from "../lib/adminAccess";
@@ -39,6 +40,7 @@ const clientItems: NavItem[] = [
   { href: "/", label: "Inicio", icon: Home, protected: false },
   { href: "/cerca", label: "Cerca tuyo", icon: MapPin, protected: false },
   { href: "/contenido", label: "Contenido", icon: Camera, protected: false },
+  { href: "/videos", label: "Videos", icon: PlayCircle, protected: false },
   { href: LIVE_EXTERNAL_URL, label: "En Vivo", icon: Radio, protected: false },
   { href: "/favoritos", label: "Favoritos", icon: Heart, protected: true },
   { href: "/chats", label: "Chat", icon: MessageCircle, protected: true },
