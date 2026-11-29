@@ -1,0 +1,281 @@
+/**
+ * Álbumes de fotos de Pornhub (uso autorizado por el dueño de UZEED).
+ *
+ * No hay API pública para fotos: se leen las páginas públicas de
+ * es.pornhub.com (listado, álbum y foto) y se normalizan. Para no cargar su
+ * sitio: como mucho 2 peticiones a la vez con una pausa entre ellas, caché
+ * en memoria y deduplicación de peticiones en curso. La foto en tamaño
+ * completo se pide recién cuando alguien la abre.
+ *
+ * Si cambian el HTML, los parsers devuelven listas vacías (nunca lanzan al
+ * listado): revisar los selectores de este archivo.
+ *
+ * Apagado con TUBE_ALBUMS_ENABLED=false.
+ */
+
+import type { TubeCategory } from "./categories";
+
+const BASE = "https://es.pornhub.com";
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
+const FETCH_TIMEOUT_MS = 10_000;
+
+export function albumsEnabled(): boolean {
+  return (process.env.TUBE_ALBUMS_ENABLED || "true").toLowerCase() !== "false";
+}
+
+export type AlbumSort = "recientes" | "populares" | "mejor-valorados";
+
+export type AlbumItem = {
+  id: string;
+  title: string;
+  coverUrl: string | null;
+  photoCount: number;
+  rating: number | null;
+  verified: boolean;
+};
+
+export type AlbumPhoto = { id: string; thumbUrl: string; views: number | null; rating: number | null };
+
+export type AlbumDetail = {
+  id: string;
+  title: string;
+  uploader: { username: string; avatarUrl: string | null; verified: boolean } | null;
+  views: number | null;
+  rating: number | null;
+  votes: number | null;
+  tags: string[];
+  photos: AlbumPhoto[];
+};
+
+export type PhotoDetail = {
+  id: string;
+  imageUrl: string;
+  thumbUrl: string | null;
+  prevId: string | null;
+  nextId: string | null;
+};
+
+// ── HTTP con límite de concurrencia ─────────────────────────────────────────
+
+const MAX_CONCURRENT = 2;
+const MIN_GAP_MS = 250;
+let active = 0;
+let lastStart = 0;
+const waiters: Array<() => void> = [];
+
+async function acquire(): Promise<void> {
+  if (active >= MAX_CONCURRENT) await new Promise<void>((r) => waiters.push(r));
+  active++;
+  const wait = lastStart + MIN_GAP_MS - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastStart = Date.now();
+}
+
+function release() {
+  active--;
+  waiters.shift()?.();
+}
+
+async function fetchHtml(path: string): Promise<string> {
+  await acquire();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${BASE}${path}`, {
+      signal: controller.signal,
+      headers: { "User-Agent": UA, "Accept-Language": "es-CL,es;q=0.9", Accept: "text/html" },
+    });
+    if (!res.ok) throw new Error(`UPSTREAM_${res.status}`);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+    release();
+  }
+}
+
+// ── Caché ───────────────────────────────────────────────────────────────────
+
+const cache = new Map<string, { at: number; ttl: number; value: unknown }>();
+const inflight = new Map<string, Promise<unknown>>();
+const CACHE_MAX = 1500;
+
+async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.value as T;
+  const running = inflight.get(key);
+  if (running) return running as Promise<T>;
+  const p = load()
+    .then((value) => {
+      if (cache.size >= CACHE_MAX) {
+        const oldest = cache.keys().next().value;
+        if (oldest) cache.delete(oldest);
+      }
+      cache.set(key, { at: Date.now(), ttl: ttlMs, value });
+      return value;
+    })
+    .finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+/* Las portadas del listado traen un token que vence en 24 h: el listado se
+   cachea mucho menos que eso. Las fotos (ei.phncdn.com) no vencen. */
+const LIST_TTL = 30 * 60 * 1000;
+const ALBUM_TTL = 3 * 60 * 60 * 1000;
+const PHOTO_TTL = 12 * 60 * 60 * 1000;
+
+// ── Parsers ─────────────────────────────────────────────────────────────────
+
+function decode(s: string): string {
+  return s
+    .replace(/&#0?39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&aacute;/gi, "á")
+    .replace(/&eacute;/gi, "é")
+    .replace(/&iacute;/gi, "í")
+    .replace(/&oacute;/gi, "ó")
+    .replace(/&uacute;/gi, "ú")
+    .replace(/&ntilde;/gi, "ñ")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function toInt(s: string | undefined | null): number | null {
+  if (!s) return null;
+  const n = Number(s.replace(/[^\d]/g, ""));
+  return Number.isFinite(n) && s.match(/\d/) ? n : null;
+}
+
+const SAFE_IMG = /^https:\/\/[a-z0-9.-]+\.phncdn\.com\//i;
+
+function safeImg(url: string | undefined): string | null {
+  if (!url) return null;
+  const u = decode(url);
+  return SAFE_IMG.test(u) ? u : null;
+}
+
+/** Cortes por bloque <li class="photoAlbumListContainer" ...> ... </li>. */
+function blocks(html: string, idPrefix: string): Array<{ id: string; body: string }> {
+  const re = new RegExp(`<li class="photoAlbumListContainer" id="${idPrefix}([0-9_]+)"[^>]*>([\\s\\S]*?)</li>`, "g");
+  const out: Array<{ id: string; body: string }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) out.push({ id: m[1], body: m[2] });
+  return out;
+}
+
+export function parseAlbumList(html: string): AlbumItem[] {
+  return blocks(html, "albumphoto")
+    .map(({ id, body }) => {
+      const title = decode(/class="title-album">([^<]*)</.exec(body)?.[1] || /title="([^"]*)"/.exec(body)?.[1] || "");
+      return {
+        id,
+        title: title || "Álbum",
+        coverUrl: safeImg(/data-bkg="([^"]+)"/.exec(body)?.[1]),
+        photoCount: toInt(/album-photo-counter">([^<]*)</.exec(body)?.[1]) || 0,
+        rating: toInt(/album-photo-percentage">([^<]*)</.exec(body)?.[1]),
+        verified: /own-album-thumbnail|verificad/i.test(body),
+      };
+    })
+    .filter((a) => /^\d+$/.test(a.id) && a.coverUrl);
+}
+
+export function parseAlbum(html: string, id: string): AlbumDetail | null {
+  const title = decode(/<h1 class="photoAlbumTitleV2">([\s\S]*?)<span/.exec(html)?.[1] || "");
+  const photos: AlbumPhoto[] = blocks(html, "photo_")
+    .map(({ id: compound, body }) => ({
+      id: compound.split("_").pop() || "",
+      thumbUrl: safeImg(/data-bkg="([^"]+)"/.exec(body)?.[1]) || "",
+      views: toInt(/album-views">[\s\S]*?<\/strong>\s*([\d.,]+)/.exec(body)?.[1]),
+      rating: toInt(/album-rating">([^<]*)</.exec(body)?.[1]),
+    }))
+    .filter((p) => /^\d+$/.test(p.id) && p.thumbUrl);
+  if (!photos.length) return null;
+
+  const userBlock = /<div id="userNameText">([\s\S]*?)<div id="usernameLinkText">/.exec(html)?.[1] || "";
+  const username = decode(/class="[^"]*usernameLink"[^>]*>([^<]+)</.exec(userBlock)?.[1] || "");
+  const avatar = safeImg(/<img class="avatar avatarTrigger"\s+src="([^"]+)"/.exec(html)?.[1]);
+  const tags = Array.from(html.matchAll(/<div class="tagContainer">\s*<a href="[^"]*">\s*([^<]+?)\s*<\/a>/g))
+    .map((m) => decode(m[1]))
+    .filter(Boolean)
+    .slice(0, 25);
+
+  return {
+    id,
+    title: title || "Álbum de fotos",
+    uploader: username ? { username, avatarUrl: avatar, verified: /verified-icon|verified-user/.test(html) } : null,
+    views: toInt(/id="viewsPhotAlbumCounter">([^<]*)</.exec(html)?.[1]),
+    rating: toInt(/id="ratingAlbumInfo">\s*<div><span>([^<]*)</.exec(html)?.[1]),
+    votes: toInt(/<\/span>\s*\(([\d.,]+) votos?\)/.exec(html)?.[1]),
+    tags,
+    photos,
+  };
+}
+
+export function parsePhoto(html: string, id: string): PhotoDetail | null {
+  const section = /<div id="photoImageSection">([\s\S]*?)<div class="photoShareSection">/.exec(html)?.[1] || "";
+  const imageUrl = safeImg(/<img src="([^"]+)"/.exec(section)?.[1]);
+  if (!imageUrl) return null;
+  return {
+    id,
+    imageUrl,
+    thumbUrl: safeImg(/property="og:image" content="([^"]+)"/.exec(html)?.[1]),
+    prevId: /arrowLeft" href="\/photo\/(\d+)"/.exec(section)?.[1] || null,
+    nextId: /arrowRight" href="\/photo\/(\d+)"/.exec(section)?.[1] || null,
+  };
+}
+
+// ── API del módulo ──────────────────────────────────────────────────────────
+
+const ORDER: Record<AlbumSort, string> = { recientes: "mr", populares: "mv", "mejor-valorados": "tr" };
+
+export async function listAlbums(params: {
+  q?: string;
+  category?: TubeCategory | null;
+  sort: AlbumSort;
+  page: number;
+}): Promise<AlbumItem[]> {
+  if (!albumsEnabled()) return [];
+  const sp = new URLSearchParams();
+  let path = "/albums/female-straight";
+  const search = params.q || params.category?.ep || "";
+  if (params.category?.slug === "trans") {
+    path = "/albums/female-straight-transgender";
+  } else if (search) {
+    // La búsqueda sólo funciona en esta sección (busca por etiqueta).
+    path = "/albums/female-straight-uncategorized";
+    sp.set("search", search);
+  }
+  sp.set("o", ORDER[params.sort]);
+  if (params.page > 1) sp.set("page", String(params.page));
+  const url = `${path}?${sp.toString()}`;
+  try {
+    return await cached(`l:${url}`, LIST_TTL, async () => parseAlbumList(await fetchHtml(url)));
+  } catch (err) {
+    console.warn("[tube/albums] list failed:", (err as Error).message);
+    return [];
+  }
+}
+
+export async function getAlbum(id: string): Promise<AlbumDetail | null> {
+  if (!albumsEnabled() || !/^\d{1,12}$/.test(id)) return null;
+  try {
+    return await cached(`a:${id}`, ALBUM_TTL, async () => parseAlbum(await fetchHtml(`/album/${id}`), id));
+  } catch (err) {
+    console.warn("[tube/albums] album failed:", id, (err as Error).message);
+    return null;
+  }
+}
+
+export async function getPhoto(id: string): Promise<PhotoDetail | null> {
+  if (!albumsEnabled() || !/^\d{1,12}$/.test(id)) return null;
+  try {
+    return await cached(`p:${id}`, PHOTO_TTL, async () => parsePhoto(await fetchHtml(`/photo/${id}`), id));
+  } catch (err) {
+    console.warn("[tube/albums] photo failed:", id, (err as Error).message);
+    return null;
+  }
+}

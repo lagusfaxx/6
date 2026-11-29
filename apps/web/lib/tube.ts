@@ -190,3 +190,33 @@ export function parsePageParam(v: unknown): number {
   const n = Number(v);
   return Number.isFinite(n) && n >= 1 ? Math.min(200, Math.floor(n)) : 1;
 }
+
+// ── Álbumes de fotos ────────────────────────────────────────────────────────
+
+export type AlbumItem = {
+  id: string;
+  title: string;
+  coverUrl: string | null;
+  photoCount: number;
+  rating: number | null;
+  verified: boolean;
+};
+
+export type AlbumPhoto = { id: string; thumbUrl: string; views: number | null; rating: number | null };
+
+export type AlbumDetail = {
+  id: string;
+  title: string;
+  uploader: { username: string; avatarUrl: string | null; verified: boolean } | null;
+  views: number | null;
+  rating: number | null;
+  votes: number | null;
+  tags: string[];
+  photos: AlbumPhoto[];
+};
+
+export type PhotoDetail = { id: string; imageUrl: string; thumbUrl: string | null; prevId: string | null; nextId: string | null };
+
+export function albumHref(album: Pick<AlbumItem, "id" | "title">): string {
+  return `/fotos/${encodeURIComponent(album.id)}/${slugify(album.title)}`;
+}

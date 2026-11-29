@@ -77,6 +77,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     /* UZEED Videos trae su propia barra (logo, buscador y categorías). */
     pathname === "/videos" ||
     pathname.startsWith("/videos/") ||
+    pathname === "/fotos" ||
+    pathname.startsWith("/fotos/") ||
     /* Moteles: las landings por comuna y las fichas traen su ruta de migas. */
     pathname.startsWith("/moteles/") ||
     pathname.startsWith("/motel/") ||

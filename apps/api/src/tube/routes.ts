@@ -13,6 +13,7 @@ import { requireAdmin } from "../auth/middleware";
 import { asyncHandler } from "../lib/asyncHandler";
 import { looksLikePlainVideo, safeUploadFilename } from "../lib/uploadFilename";
 import { TUBE_CATEGORIES, findCategory } from "./categories";
+import { getAlbum, getPhoto, listAlbums } from "./albums";
 import { getExternalById, isExternalId, isSpanishTitle, searchExternal, type TubeItem, type TubeSort } from "./providers";
 import {
   TUBE_VIDEO_FOLDER,
@@ -445,6 +446,48 @@ tubeRouter.get(
       })),
       channels: Array.from(new Set(rows.map((r) => r.owner.username))),
     });
+  }),
+);
+
+// ── Álbumes de fotos (Pornhub) ──────────────────────────────────────────────
+// Bloque independiente: la web los puede mostrar en cualquier sección.
+
+tubeRouter.get(
+  "/tube/albums",
+  asyncHandler(async (req, res) => {
+    const page = parsePage(req.query.page);
+    const albums = await listAlbums({
+      q: cleanQuery(req.query.q),
+      category: findCategory(req.query.category),
+      sort: parseSort(req.query.sort),
+      page,
+    });
+    res.setHeader("Cache-Control", "public, max-age=600, stale-while-revalidate=1200");
+    res.json({ albums, page, hasMore: albums.length >= 30 });
+  }),
+);
+
+tubeRouter.get(
+  "/tube/albums/:id",
+  asyncHandler(async (req, res) => {
+    const album = await getAlbum(String(req.params.id));
+    if (!album) return res.status(404).json({ error: "NOT_FOUND" });
+    const related = (await listAlbums({ q: album.tags[0] || "", sort: "populares", page: 1 }))
+      .filter((a) => a.id !== album.id)
+      .slice(0, 12);
+    res.setHeader("Cache-Control", "public, max-age=1800");
+    res.json({ album, related });
+  }),
+);
+
+/** Foto en tamaño completo: se pide cuando alguien la abre en la galería. */
+tubeRouter.get(
+  "/tube/photos/:id",
+  asyncHandler(async (req, res) => {
+    const photo = await getPhoto(String(req.params.id));
+    if (!photo) return res.status(404).json({ error: "NOT_FOUND" });
+    res.setHeader("Cache-Control", "public, max-age=21600");
+    res.json({ photo });
   }),
 );
 

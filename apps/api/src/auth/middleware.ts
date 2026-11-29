@@ -64,6 +64,8 @@ const PUBLIC_PREFIXES = [
   "/tube/videos",       // ✅ UZEED Videos: listado, detalle, vistas (react exige sesión adentro)
   "/tube/channel",      // ✅ UZEED Videos: canal público de quien sube
   "/tube/sitemap",      // ✅ UZEED Videos: URLs para el sitemap
+  "/tube/albums",       // ✅ UZEED Videos: álbumes de fotos (Pornhub)
+  "/tube/photos",       // ✅ UZEED Videos: foto en tamaño completo
 ];
 
 /**
