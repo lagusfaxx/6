@@ -62,6 +62,7 @@ export const DISCREET_LABELS: Record<string, string> = {
   "/sexshop": "Tienda",
   "/marketplace": "Tienda personal",
   "/contenido": "Galería",
+  "/videos": "Clips",
   "/cerca": "Cerca",
   "/services": "Todo",
   "/escorts?serviceTags=despedidas": "Eventos",

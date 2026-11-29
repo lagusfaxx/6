@@ -94,12 +94,12 @@ export default function CreatorDashboard() {
   }, [stats]);
 
   return (
-    <div className="min-h-screen bg-[#07070d] px-4 pb-16 pt-6 text-white sm:px-6">
+    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 pt-4 text-white sm:px-6 sm:pt-6 md:mx-0 md:mt-0 md:rounded-2xl">
       <div className="mx-auto max-w-6xl">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
             <Link href="/videos" className="text-xs text-white/45 hover:text-white">← UZEED Videos</Link>
-            <h1 className="mt-1 text-2xl font-black">Mis videos</h1>
+            <h1 className="mt-1 text-xl font-black sm:text-2xl">Mis videos</h1>
           </div>
           <div className="flex items-center gap-2">
             <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Periodo" className="h-10 rounded-xl border border-white/10 bg-white/[0.04] px-3 text-sm">
@@ -122,17 +122,17 @@ export default function CreatorDashboard() {
           </p>
         ) : stats ? (
           <>
-            <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+            <section className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
               <Kpi icon={<Eye className="h-4 w-4" />} label={`Vistas (${stats.periodDays} d)`} value={stats.period.views.toLocaleString("es-CL")}
                 hint={delta == null ? undefined : (
                   <span className={`inline-flex items-center gap-1 ${delta >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
                     {delta >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />} {delta > 0 ? "+" : ""}{delta}% vs periodo anterior
                   </span>
                 )} />
-              <Kpi icon={<Users className="h-4 w-4" />} label="Espectadores únicos" value={stats.period.uniqueViewers.toLocaleString("es-CL")} />
+              <Kpi icon={<Users className="h-4 w-4" />} label="Únicos" value={stats.period.uniqueViewers.toLocaleString("es-CL")} />
               <Kpi icon={<Eye className="h-4 w-4" />} label="Vistas totales" value={stats.totals.totalViews.toLocaleString("es-CL")} />
               <Kpi icon={<ThumbsUp className="h-4 w-4" />} label="Me gusta" value={stats.totals.likes.toLocaleString("es-CL")} hint={stats.totals.rating != null ? `${stats.totals.rating}% positivo` : undefined} />
-              <Kpi icon={<Film className="h-4 w-4" />} label="Videos publicados" value={String(stats.totals.publishedVideos)} />
+              <Kpi icon={<Film className="h-4 w-4" />} label="Publicados" value={String(stats.totals.publishedVideos)} />
             </section>
 
             <section className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -228,9 +228,9 @@ export default function CreatorDashboard() {
 
 function Kpi({ icon, label, value, hint }: { icon: React.ReactNode; label: string; value: string; hint?: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-4">
-      <p className="flex items-center gap-1.5 text-xs text-white/45">{icon} {label}</p>
-      <p className="mt-1 text-2xl font-black tabular-nums">{value}</p>
+    <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 sm:rounded-2xl sm:p-4">
+      <p className="flex items-center gap-1.5 truncate text-[11px] text-white/45 sm:text-xs">{icon} <span className="truncate">{label}</span></p>
+      <p className="mt-0.5 text-xl font-black tabular-nums sm:mt-1 sm:text-2xl">{value}</p>
       {hint && <p className="mt-0.5 text-[11px] text-white/45">{hint}</p>}
     </div>
   );

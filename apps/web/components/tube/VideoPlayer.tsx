@@ -47,7 +47,7 @@ export default function VideoPlayer({
   }, [videoId, videoUrl]);
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black ring-1 ring-white/[0.07]">
+    <div className="relative -mx-3 aspect-video overflow-hidden bg-black sm:mx-0 sm:rounded-2xl sm:ring-1 sm:ring-white/[0.07]">
       {videoUrl ? (
         <video
           ref={ref}
