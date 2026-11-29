@@ -97,12 +97,19 @@ export default function VideoPlayer({
             aria-label={title}
           />
         ) : embedSrc ? (
+          /* sandbox: el reproductor del proveedor corre y reproduce normal,
+             pero no puede abrir pestañas ni sacar a la persona de UZEED.
+             Sin esto, tocar los bordes negros, el título o el logo abría
+             pornhub.com (y una pestaña en blanco de su publicidad).
+             allow-scripts + allow-same-origin es seguro aquí porque el
+             iframe es de otro dominio: no puede tocar la página de UZEED. */
           <iframe
             src={embedSrc}
             title={title}
             className="absolute inset-0 h-full w-full"
             allow="autoplay; fullscreen; picture-in-picture"
             allowFullScreen
+            sandbox="allow-scripts allow-same-origin allow-presentation allow-orientation-lock"
             referrerPolicy="no-referrer-when-downgrade"
           />
         ) : null)}
