@@ -13,7 +13,7 @@
  */
 import { prisma } from "../db";
 
-export type SafetySource = "chat_in" | "chat_out" | "image";
+export type SafetySource = "chat_in" | "chat_out" | "image" | "report";
 
 export type SafetyResult =
   | { ok: true }

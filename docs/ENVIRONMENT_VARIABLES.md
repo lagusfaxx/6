@@ -147,23 +147,33 @@ disponible". Ambos proveedores se hablan con la API compatible con OpenAI
 (`POST /chat/completions` y `POST /images/generations`), así que se cambia de
 proveedor sólo cambiando la URL. Detalle en [ACOMPANANTES_IA.md](./ACOMPANANTES_IA.md).
 
+Proveedor elegido: **SpicyAPI** (`https://api.spicyapi.com/v1`, saldo prepagado,
+mínimo US$50). Las claves se crean en su dashboard y empiezan con `sk-spicy-`.
+
 ```bash
-# Chat (modelo de lenguaje)
-AI_CHAT_API_URL=https://proveedor.example/v1
-AI_CHAT_API_KEY=<clave>
-AI_CHAT_MODEL=<modelo>
-AI_CHAT_ALLOW_EXPLICIT=false   # true SOLO si los términos del proveedor permiten contenido adulto explícito
+# Chat
+AI_CHAT_API_URL=https://api.spicyapi.com/v1
+AI_CHAT_API_KEY=sk-spicy-...
+AI_CHAT_MODEL=spicy-companion-1-flash      # Gratis y Premium (US$0,10 / 0,80 por 1M tokens)
+AI_CHAT_MODEL_VIP=spicy-companion-1        # VIP, mejor calidad (US$1,00 / 2,80 por 1M)
+AI_CHAT_UTILITY_MODEL=spicy-companion-1-flash  # resúmenes, memoria y prompts de imagen
+AI_CHAT_EXTRA_JSON={"safety_mode":"companion"} # aviso de IA y recursos de crisis
+AI_CHAT_ALLOW_EXPLICIT=true                # SpicyAPI lo permite entre adultos
 AI_CHAT_TIMEOUT_MS=60000
 
 # Imágenes
-AI_IMAGE_API_URL=https://proveedor.example/v1
-AI_IMAGE_API_KEY=<clave>
-AI_IMAGE_MODEL=<modelo>
-AI_IMAGE_SIZE=832x1216
-AI_IMAGE_ALLOW_EXPLICIT=false  # true SOLO con un proveedor que permita desnudos/explícito
-AI_IMAGE_EXTRA_JSON=           # parámetros extra del proveedor, p. ej. {"steps":30}
+AI_IMAGE_API_URL=https://api.spicyapi.com/v1
+AI_IMAGE_API_KEY=sk-spicy-...
+AI_IMAGE_MODEL=spicy-image-1               # US$0,06 c/u (spicy-image-1-pro: US$0,09)
+AI_IMAGE_SIZE=832*1216                     # SpicyAPI usa "*", no "x"
+AI_IMAGE_EXTRA_JSON={"style":"photorealistic"}
+AI_IMAGE_ALLOW_EXPLICIT=true
 AI_IMAGE_TIMEOUT_MS=180000
+# AI_IMAGE_RESPONSE_FORMAT=b64_json        # sólo para proveedores que lo pidan; SpicyAPI no
 ```
+
+Para probar sin gastar, SpicyAPI entrega claves sandbox gratuitas que
+devuelven resultados de ejemplo.
 
 ## 🚀 Despliegue en Coolify
 

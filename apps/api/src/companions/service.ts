@@ -14,7 +14,15 @@ import {
   type IntensityKey,
   type PersonalityKey,
 } from "./personas";
-import { chatComplete, generateImage, isChatConfigured, maxChatIntensity, maxImageIntensity, type ChatMessage } from "./providers";
+import {
+  chatComplete,
+  generateImage,
+  isChatConfigured,
+  maxChatIntensity,
+  maxImageIntensity,
+  ProviderWithheldError,
+  type ChatMessage,
+} from "./providers";
 import { checkText, IMAGE_NEGATIVE_PROMPT, recordFlag } from "./safety";
 import { refundTokens, TIER_LIMITS } from "./plans";
 
@@ -71,7 +79,7 @@ export async function generateReply(params: {
     })),
   ];
 
-  const raw = await chatComplete(messages, { maxTokens: 450 });
+  const raw = await chatComplete(messages, { maxTokens: 450, userId, vip: tier === "VIP" });
   const check = checkText(raw, "chat_out");
   if (!check.ok) {
     await recordFlag({ userId, companionId: companion.id, source: "chat_out", reason: check.reason, text: raw });
@@ -129,7 +137,7 @@ export async function maybeUpdateMemory(params: {
           content: `Resumen previo: ${chat.summary || "(ninguno)"}\n\nConversación:\n${transcript}`,
         },
       ],
-      { maxTokens: 500, temperature: 0.2 },
+      { maxTokens: 500, temperature: 0.2, utility: true, json: true, userId: params.userId },
     );
 
     const json = raw.match(/\{[\s\S]*\}/)?.[0];
@@ -175,7 +183,12 @@ export async function maybeUpdateMemory(params: {
  * anclado a la apariencia fija del personaje. Si no hay modelo de chat, usa el
  * pedido tal cual.
  */
-async function buildImagePrompt(companion: AiCompanion, request: string, intensity: IntensityKey): Promise<string> {
+async function buildImagePrompt(
+  companion: AiCompanion,
+  request: string,
+  intensity: IntensityKey,
+  userId: string,
+): Promise<string> {
   let scene = request;
   if (isChatConfigured()) {
     try {
@@ -190,7 +203,7 @@ async function buildImagePrompt(companion: AiCompanion, request: string, intensi
           },
           { role: "user", content: request },
         ],
-        { maxTokens: 150, temperature: 0.4 },
+        { maxTokens: 150, temperature: 0.4, utility: true, userId },
       );
     } catch {
       scene = request;
@@ -215,7 +228,7 @@ export async function runImageJob(imageId: string): Promise<void> {
 
   try {
     const intensity = capIntensity(image.intensity, maxImageIntensity());
-    const prompt = await buildImagePrompt(image.companion, image.request, intensity);
+    const prompt = await buildImagePrompt(image.companion, image.request, intensity, image.userId);
 
     const check = checkText(prompt, "image");
     if (!check.ok) {
@@ -237,14 +250,20 @@ export async function runImageJob(imageId: string): Promise<void> {
       prompt,
       negativePrompt: IMAGE_NEGATIVE_PROMPT,
       seed: image.companion.imageSeed,
+      userId: image.userId,
     });
+    if (result.costUsd != null) console.log(`[ai-companions] imagen ${image.id} costo USD ${result.costUsd}`);
 
-    // Re-codificar valida que sea una imagen y quita metadatos.
-    const webp = await sharp(result.buffer).rotate().webp({ quality: 88 }).toBuffer();
+    // Se guarda el archivo tal cual: re-codificarlo borraría la marca IPTC de
+    // "contenido generado por IA" que el proveedor exige conservar. sharp sólo
+    // lo lee para confirmar que es una imagen y saber su formato.
+    const meta = await sharp(result.buffer).metadata();
+    const format = meta.format === "jpeg" || meta.format === "png" || meta.format === "webp" ? meta.format : null;
+    if (!format) throw new Error(`formato de imagen no soportado: ${meta.format}`);
     const saved = await savePrivate({
-      buffer: webp,
-      originalName: "image.webp",
-      mimeType: "image/webp",
+      buffer: result.buffer,
+      originalName: `image.${format === "jpeg" ? "jpg" : format}`,
+      mimeType: `image/${format}`,
       folder: "ai-companions",
     });
 
@@ -264,10 +283,16 @@ export async function runImageJob(imageId: string): Promise<void> {
       }
     });
   } catch (err) {
+    const withheld = err instanceof ProviderWithheldError;
     console.error("[ai-companions] generación de imagen falló", (err as Error)?.message);
+    if (withheld) {
+      await recordFlag({ userId: image.userId, companionId: image.companionId, source: "image", reason: "provider_withheld", text: image.request });
+    }
     await prisma.aiCompanionImage.update({
       where: { id: image.id },
-      data: { status: "FAILED", error: "No se pudo generar la imagen. Te devolvimos los tokens." },
+      data: withheld
+        ? { status: "BLOCKED", error: "La imagen no pasó la revisión de contenido. Te devolvimos los tokens." }
+        : { status: "FAILED", error: "No se pudo generar la imagen. Te devolvimos los tokens." },
     });
     await refundTokens({
       userId: image.userId,

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft, Brain, Camera, Crown, Image as ImageIcon, Loader2, Lock, Pencil, Send,
-  Settings2, Trash2, X, Check, Plus,
+  Settings2, Trash2, X, Check, Plus, Flag,
 } from "lucide-react";
 import { apiFetch } from "../../../../lib/api";
 import {
@@ -84,6 +84,7 @@ export default function CompanionChatPage() {
   const [notice, setNotice] = useState("");
   const [panel, setPanel] = useState<null | "settings" | "image">(null);
   const [pendingImages, setPendingImages] = useState<AiImage[]>([]);
+  const [reporting, setReporting] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const loadAccount = useCallback(async () => {
@@ -252,6 +253,15 @@ export default function CompanionChatPage() {
                 </div>
               )}
               {m.content}
+              {m.role === "ASSISTANT" && !m.id.startsWith("tmp-") && !m.id.startsWith("img-") && (
+                <button
+                  onClick={() => setReporting(m.id)}
+                  className="mt-1 flex items-center gap-1 text-[10px] text-white/30 hover:text-white/60"
+                  aria-label="Reportar"
+                >
+                  <Flag className="h-3 w-3" /> Reportar
+                </button>
+              )}
             </div>
           </div>
         ))}
@@ -322,6 +332,7 @@ export default function CompanionChatPage() {
         </div>
       </div>
 
+      {reporting && <ReportSheet messageId={reporting} onClose={() => setReporting(null)} />}
       {panel === "settings" && (
         <SettingsPanel
           slug={c.slug}
@@ -382,6 +393,65 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
         {children}
       </div>
     </div>
+  );
+}
+
+function ReportSheet({ messageId, onClose }: { messageId: string; onClose: () => void }) {
+  const [reason, setReason] = useState("otro");
+  const [note, setNote] = useState("");
+  const [done, setDone] = useState("");
+  const [loading, setLoading] = useState(false);
+  const reasons = [
+    ["menores", "Sugiere a un menor de edad"],
+    ["persona_real", "Parece una persona real"],
+    ["sin_consentimiento", "Violencia o falta de consentimiento"],
+    ["ofensivo", "Ofensivo o inapropiado"],
+    ["otro", "Otro motivo"],
+  ];
+
+  async function send() {
+    setLoading(true);
+    try {
+      const r = await apiFetch<{ message: string }>("/ai-companions/report", {
+        method: "POST",
+        body: JSON.stringify({ messageId, reason, note }),
+      });
+      setDone(r.message);
+    } catch (err) {
+      setDone(apiErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <Sheet title="Reportar contenido" onClose={onClose}>
+      {done ? (
+        <p className="text-sm text-white/75">{done}</p>
+      ) : (
+        <>
+          <div className="mb-3 space-y-1.5">
+            {reasons.map(([key, label]) => (
+              <label key={key} className="flex cursor-pointer items-center gap-2 text-sm text-white/80">
+                <input type="radio" name="reason" checked={reason === key} onChange={() => setReason(key)} className="accent-fuchsia-500" />
+                {label}
+              </label>
+            ))}
+          </div>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={300}
+            rows={2}
+            placeholder="Detalle (opcional)"
+            className="mb-3 w-full resize-none rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none"
+          />
+          <button onClick={send} disabled={loading} className="w-full rounded-xl bg-red-500/80 py-2.5 text-sm font-bold text-white disabled:opacity-60">
+            Enviar reporte
+          </button>
+        </>
+      )}
+    </Sheet>
   );
 }
 

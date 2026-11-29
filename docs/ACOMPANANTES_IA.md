@@ -59,13 +59,34 @@ Flow y transferencias. Cada cobro queda en `TokenTransaction` con tipo
   `AI_IMAGE_ALLOW_EXPLICIT`. Activarlo sólo con proveedores cuyos términos
   lo permitan expresamente. Sin eso, la intensidad máxima es "Picante".
 
-## Proveedores
+## Proveedor: SpicyAPI
 
-Ver variables `AI_CHAT_*` y `AI_IMAGE_*` en
-[ENVIRONMENT_VARIABLES.md](./ENVIRONMENT_VARIABLES.md). Se usa el formato
-compatible con OpenAI. Las imágenes envían `prompt`, `negative_prompt`,
-`seed`, `size` y `response_format: "b64_json"`, más lo que se ponga en
-`AI_IMAGE_EXTRA_JSON`.
+Configuración en [ENVIRONMENT_VARIABLES.md](./ENVIRONMENT_VARIABLES.md).
+Chat e imágenes van por `POST /v1/chat/completions` y
+`POST /v1/images/generations`. Las imágenes vuelven como URL: la API las
+descarga y las guarda en el almacenamiento privado, y el navegador nunca ve
+la URL del proveedor. A cada llamada se le pasa `user` con un hash del id del
+usuario (nunca datos personales), que SpicyAPI usa para su moderación.
+
+Lo que exigen sus términos (Acceptable Use Policy) y cómo se cumple:
+
+- **18+ y verificación de edad**: hoy es declarada (fecha de nacimiento +
+  aceptación, con fecha registrada). SpicyAPI pide verificación real donde la
+  ley lo exija y registros auditables; si Chile lo exige, usar la
+  verificación facial existente.
+- **Filtrado antes de generar**: `safety.ts` sobre mensajes y pedidos.
+- **Revisión después de generar**: filtro sobre las respuestas del chat; las
+  imágenes que SpicyAPI retiene (`withheld`) quedan BLOCKED, se devuelven los
+  tokens y se registra el bloqueo.
+- **Reportes de usuarios**: botón "Reportar" en cada respuesta e imagen; llegan
+  a Bloqueos del panel. SpicyAPI pide responder en menos de 24 horas.
+- **Aviso de IA**: la sección y cada ficha lo dicen; las imágenes se guardan
+  sin re-codificar para no borrar la marca IPTC `trainedAlgorithmicMedia`.
+- **Personas reales y menores**: prohibidos en ambos lados; no hay subida de
+  fotos.
+
+El costo de cada llamada (`cost_usd`) queda en los logs de la API para
+calibrar los precios.
 
 ## Datos
 

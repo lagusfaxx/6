@@ -67,6 +67,12 @@ const REASON_LABEL: Record<string, string> = {
   real_person: "Persona real",
   non_consent: "Sin consentimiento",
   prohibited: "Prohibido",
+  provider_withheld: "Retenida por el proveedor",
+  "reporte:menores": "Reporte: menores",
+  "reporte:persona_real": "Reporte: persona real",
+  "reporte:sin_consentimiento": "Reporte: sin consentimiento",
+  "reporte:ofensivo": "Reporte: ofensivo",
+  "reporte:otro": "Reporte: otro",
 };
 
 const EMPTY: Partial<AdminCompanion> = {
@@ -210,7 +216,7 @@ export default function AdminAiCompanionsPage() {
               {flags.map((f) => (
                 <li key={f.id} className="rounded-2xl border border-white/10 bg-[#0d0e1a] p-3">
                   <div className="mb-1 flex flex-wrap items-center gap-2 text-xs">
-                    <span className={`rounded-full px-2 py-0.5 font-bold ${f.reason === "minors" ? "bg-red-500/20 text-red-300" : "bg-amber-500/15 text-amber-200"}`}>
+                    <span className={`rounded-full px-2 py-0.5 font-bold ${f.reason === "minors" || f.reason === "reporte:menores" ? "bg-red-500/20 text-red-300" : "bg-amber-500/15 text-amber-200"}`}>
                       <ShieldAlert className="mr-1 inline h-3 w-3" />
                       {REASON_LABEL[f.reason] || f.reason}
                     </span>

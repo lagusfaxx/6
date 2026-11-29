@@ -589,6 +589,38 @@ aiCompanionsRouter.delete("/ai-companions/chats/:slug/summary", asyncHandler(asy
   res.json({ ok: true });
 }));
 
+/* ── Reportes del usuario ── */
+
+const REPORT_REASONS = ["menores", "persona_real", "sin_consentimiento", "ofensivo", "otro"] as const;
+
+/** El usuario reporta una respuesta o una imagen. Queda en Bloqueos del panel para revisar. */
+aiCompanionsRouter.post("/ai-companions/report", asyncHandler(async (req, res) => {
+  const uid = userId(req);
+  const reason = REPORT_REASONS.includes(req.body?.reason) ? String(req.body.reason) : "otro";
+  const note = String(req.body?.note || "").trim().slice(0, 300);
+  const messageId = req.body?.messageId ? String(req.body.messageId) : null;
+  if (!messageId) return res.status(400).json({ error: "MESSAGE_REQUIRED" });
+
+  const message = await prisma.aiCompanionMessage.findFirst({
+    where: { id: messageId, chat: { userId: uid } },
+    include: { chat: { select: { companionId: true } } },
+  });
+  if (!message) return res.status(404).json({ error: "NOT_FOUND" });
+
+  await recordFlag({
+    userId: uid,
+    companionId: message.chat.companionId,
+    source: "report",
+    reason: `reporte:${reason}`,
+    text: [
+      message.imageId ? `[imagen ${message.imageId}]` : "",
+      message.content,
+      note ? `— Nota del usuario: ${note}` : "",
+    ].filter(Boolean).join(" "),
+  });
+  res.json({ ok: true, message: "Gracias. Revisaremos el reporte en menos de 24 horas." });
+}));
+
 /* ── Imágenes ── */
 
 function publicImage(img: { id: string; companionId: string; request: string; status: string; tokensCharged: number; error: string | null; createdAt: Date }) {
