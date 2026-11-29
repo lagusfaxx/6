@@ -202,7 +202,8 @@ const nextConfig = {
       /* El listado viejo de moteles. Como redirect de la página estática
          respondía 308 sin cabecera Location. */
       { source: "/hospedaje", destination: "/moteles", permanent: true },
-      { source: "/hot", destination: "/premium", permanent: true },
+      /* /hot es la sección de videos y fotos (UZEED Hot). */
+      { source: "/hot", destination: "/videos", permanent: true },
       /* /live ya no redirige directo: es el paso con anuncio antes de las
          cámaras de live.uzeed.cl (app/live/page.tsx). */
     ];

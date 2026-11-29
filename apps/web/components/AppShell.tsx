@@ -8,6 +8,9 @@ import TopHeader from "./TopHeader";
 import Footer from "./Footer";
 import LocationFilterProvider from "./LocationFilterProvider";
 import BackButton from "./BackButton";
+import { HOT_LANDINGS } from "../lib/hotLandings";
+
+const HOT_LANDING_PATHS = HOT_LANDINGS.map((l) => `/${l.slug}`);
 import { ForumNotificationProvider } from "./ForumNotifications";
 import { ChatNotificationProvider } from "./ChatNotifications";
 import { usePageViewTracker } from "../hooks/useAnalytics";
@@ -77,6 +80,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     /* UZEED Videos trae su propia barra (logo, buscador y categorías). */
     pathname === "/videos" ||
     pathname.startsWith("/videos/") ||
+    HOT_LANDING_PATHS.includes(pathname) ||
     pathname === "/fotos" ||
     pathname.startsWith("/fotos/") ||
     /* Moteles: las landings por comuna y las fichas traen su ruta de migas. */

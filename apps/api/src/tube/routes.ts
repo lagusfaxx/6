@@ -14,7 +14,7 @@ import { asyncHandler } from "../lib/asyncHandler";
 import { looksLikePlainVideo, safeUploadFilename } from "../lib/uploadFilename";
 import { TUBE_CATEGORIES, findCategory } from "./categories";
 import { getAlbum, getPhoto, listAlbums } from "./albums";
-import { getExternalById, isExternalId, isSpanishTitle, searchExternal, type TubeItem, type TubeSort } from "./providers";
+import { getExternalById, isAllowedTitle, isExternalId, isSpanishTitle, searchExternal, type TubeItem, type TubeSort } from "./providers";
 import {
   TUBE_VIDEO_FOLDER,
   absUploadPath,
@@ -281,7 +281,7 @@ tubeRouter.get(
 
     if (!isExternalId(id)) return res.status(404).json({ error: "NOT_FOUND" });
     const video = await getExternalById(id);
-    if (!video) return res.status(404).json({ error: "NOT_FOUND" });
+    if (!video || !isAllowedTitle(video.title)) return res.status(404).json({ error: "NOT_FOUND" });
 
     const [localRelated, externalRelated] = await Promise.all([
       prisma.tubeVideo

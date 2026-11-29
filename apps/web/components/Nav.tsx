@@ -18,13 +18,23 @@ import {
   Radio,
   HelpCircle,
   ShieldCheck,
-  PlayCircle,
+  Flame,
 } from "lucide-react";
 import useMe from "../hooks/useMe";
+import { HOT_LANDINGS } from "../lib/hotLandings";
 import { canOpenAdmin, isTeamStaff } from "../lib/adminAccess";
 import { useForumNotifications } from "./ForumNotifications";
 import { useChatNotifications } from "./ChatNotifications";
 import { LiveCountBadge } from "./navigation/LiveCountBadge";
+
+/** /videos y /fotos son la misma sección (Hot): el botón queda marcado en ambas. */
+function isNavActive(href: string, pathname: string): boolean {
+  if (href === "/") return pathname === "/";
+  if (href === "/videos") {
+    return pathname.startsWith("/videos") || pathname.startsWith("/fotos") || HOT_LANDINGS.some((l) => pathname === `/${l.slug}`);
+  }
+  return pathname.startsWith(href);
+}
 
 type NavItem = {
   href: string;
@@ -40,7 +50,7 @@ const clientItems: NavItem[] = [
   { href: "/", label: "Inicio", icon: Home, protected: false },
   { href: "/cerca", label: "Cerca tuyo", icon: MapPin, protected: false },
   { href: "/contenido", label: "Contenido", icon: Camera, protected: false },
-  { href: "/videos", label: "Videos", icon: PlayCircle, protected: false },
+  { href: "/videos", label: "Hot", icon: Flame, protected: false },
   { href: LIVE_EXTERNAL_URL, label: "En Vivo", icon: Radio, protected: false },
   { href: "/favoritos", label: "Favoritos", icon: Heart, protected: true },
   { href: "/chats", label: "Chat", icon: MessageCircle, protected: true },
@@ -60,9 +70,9 @@ const motelItems: NavItem[] = [
 const mobileClientItems: NavItem[] = [
   { href: "/", label: "Inicio", icon: Home, protected: false },
   { href: LIVE_EXTERNAL_URL, label: "En Vivo", icon: Radio, protected: false },
-  /* Videos al centro: la mayoría llega por teléfono y es la sección con más
-     contenido para navegar sin cuenta. */
-  { href: "/videos", label: "Videos", icon: PlayCircle, protected: false },
+  /* Hot (videos + fotos) al centro: la mayoría llega por teléfono y es la
+     sección con más contenido para navegar sin cuenta. */
+  { href: "/videos", label: "Hot", icon: Flame, protected: false },
   { href: "/cerca", label: "Cerca", icon: MapPin, protected: false },
   { href: "/chats", label: "Chat", icon: MessageCircle, protected: true },
   { href: "/cuenta", label: "Cuenta", icon: User, protected: false },
@@ -144,11 +154,7 @@ export default function Nav() {
           <div className="space-y-0.5">
             {sidebarItems.map((item) => {
               const isExternal = item.href.startsWith("http");
-              const active = isExternal
-                ? false
-                : item.href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(item.href);
+              const active = isExternal ? false : isNavActive(item.href, pathname);
               const Icon = item.icon;
               const isLive = item.label === "En Vivo";
               const href = item.protected && !isAuthed && !isExternal
@@ -301,11 +307,7 @@ export default function Nav() {
         >
           {mobileItems.map((item) => {
             const isExternal = item.href.startsWith("http");
-            const active = isExternal
-              ? false
-              : item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
+            const active = isExternal ? false : isNavActive(item.href, pathname);
             const Icon = item.icon;
             const isLive = item.label === "En Vivo";
             const href = item.protected && !isAuthed && !isExternal

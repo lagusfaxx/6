@@ -39,7 +39,7 @@ import {
   ShoppingBag,
   Sparkles,
   X,
-  PlayCircle,
+  Flame,
 } from "lucide-react";
 
 /* ── Trial label ── */
@@ -432,9 +432,9 @@ export default function HomeClient() {
             className="scrollbar-none -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0"
           >
             {[
-              /* Videos va primero y destacado: en el teléfono es lo que se
-                 ve sin deslizar la fila. */
-              { label: "Videos", href: "/videos", icon: PlayCircle },
+              /* Hot (videos y fotos) va primero y destacado: en el teléfono
+                 es lo que se ve sin deslizar la fila. */
+              { label: "Videos y fotos", href: "/videos", icon: Flame },
               { label: "Escorts", href: "/escorts", icon: Sparkles },
               { label: "Masajistas", href: "/masajistas", icon: Hand },
               { label: "Moteles", href: "/moteles", icon: Hotel },

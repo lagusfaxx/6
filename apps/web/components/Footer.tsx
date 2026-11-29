@@ -13,6 +13,17 @@ const footerLinks = {
     { label: "Sex Shop Online", href: "/sexshop" },
     { label: "Creadoras de contenido", href: "/contenido" },
   ],
+  /* Landings de UZEED Hot: enlazadas desde todo el sitio para que Google
+     las tome como páginas importantes. */
+  "Porno chileno": [
+    { label: "Porno chileno", href: "/porno-chileno" },
+    { label: "Porno casero chileno", href: "/porno-casero-chileno" },
+    { label: "Chilenas culiando", href: "/chilenas-culiando" },
+    { label: "XXX Chile", href: "/xxx-chile" },
+    { label: "Packs Chile", href: "/packs-chile" },
+    { label: "Videos porno gratis", href: "/videos" },
+    { label: "Fotos porno", href: "/fotos" },
+  ],
   "Ciudades": [
     { label: "Escort Santiago", href: "/escorts/santiago" },
     { label: "Escorts en Viña del Mar", href: "/escorts/vina-del-mar" },
@@ -51,7 +62,7 @@ export default function Footer() {
     <footer className="border-t border-white/[0.06] bg-black/30 pb-20 md:pb-0">
       {/* Desktop: full footer */}
       <div className="mx-auto hidden max-w-6xl px-6 py-12 md:block">
-        <div className="grid grid-cols-2 gap-8 md:grid-cols-5">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-3 lg:grid-cols-6">
           {Object.entries(footerLinks).map(([title, links]) => (
             <div key={title}>
               <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/50">{title}</h3>

@@ -18,10 +18,14 @@ type Props = {
   hrefFor: (params: { page?: number; sort?: TubeSort }) => string;
   breadcrumbs: Array<{ name: string; path: string }>;
   footer?: ReactNode;
+  /** Bloque que se intercala después de los primeros videos (ej. álbumes). */
+  rail?: ReactNode;
 };
 
 /** Página de listado SSR: H1, intro, grilla, paginación y JSON-LD. */
-export default function TubeListing({ h1, intro, videos, page, hasMore, sort, q, activeCategory, hrefFor, breadcrumbs, footer }: Props) {
+const RAIL_AFTER = 8;
+
+export default function TubeListing({ h1, intro, videos, page, hasMore, sort, q, activeCategory, hrefFor, breadcrumbs, footer, rail }: Props) {
   const ld = [
     {
       "@context": "https://schema.org",
@@ -51,7 +55,18 @@ export default function TubeListing({ h1, intro, videos, page, hasMore, sort, q,
         </div>
         <SortTabs sort={sort} hrefFor={(s) => hrefFor({ sort: s, page: 1 })} />
       </header>
-      <VideoGrid videos={videos} />
+      {rail && videos.length > RAIL_AFTER ? (
+        <>
+          <VideoGrid videos={videos.slice(0, RAIL_AFTER)} />
+          {rail}
+          <VideoGrid videos={videos.slice(RAIL_AFTER)} />
+        </>
+      ) : (
+        <>
+          <VideoGrid videos={videos} />
+          {rail}
+        </>
+      )}
       <Pagination page={page} hasMore={hasMore} hrefFor={(p) => hrefFor({ page: p, sort })} />
       {footer}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(ld) }} />

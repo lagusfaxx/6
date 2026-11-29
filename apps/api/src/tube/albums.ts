@@ -14,6 +14,7 @@
  */
 
 import type { TubeCategory } from "./categories";
+import { isAllowedTitle } from "./providers";
 
 const BASE = "https://es.pornhub.com";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
@@ -180,7 +181,7 @@ export function parseAlbumList(html: string): AlbumItem[] {
         verified: /own-album-thumbnail|verificad/i.test(body),
       };
     })
-    .filter((a) => /^\d+$/.test(a.id) && a.coverUrl);
+    .filter((a) => /^\d+$/.test(a.id) && a.coverUrl && isAllowedTitle(a.title));
 }
 
 export function parseAlbum(html: string, id: string): AlbumDetail | null {

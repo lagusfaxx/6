@@ -4,6 +4,7 @@ import { cache } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import { BadgeCheck, Eye, Images, ThumbsUp } from "lucide-react";
 import AlbumGrid from "../../../../components/tube/photos/AlbumGrid";
+import TubeNav from "../../../../components/tube/TubeNav";
 import PhotoGallery from "../../../../components/tube/photos/PhotoGallery";
 import { jsonLdString } from "../../../../lib/jsonLd";
 import { SITE_URL, albumHref, slugify, tubeServerFetch, type AlbumDetail, type AlbumItem } from "../../../../lib/tube";
@@ -52,7 +53,8 @@ export default async function AlbumPage({ params }: Props) {
   };
 
   return (
-    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 pt-3 text-white sm:px-6 md:mx-0 md:mt-0 md:rounded-2xl md:pt-5">
+    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 text-white sm:px-6 md:mx-0 md:mt-0 md:rounded-2xl">
+      <TubeNav mode="fotos" />
       <nav aria-label="Ruta" className="mb-2 text-xs text-white/40">
         <Link href="/fotos" className="hover:text-white">Fotos</Link> › <span className="text-white/60">{a.title}</span>
       </nav>
@@ -80,7 +82,7 @@ export default async function AlbumPage({ params }: Props) {
       {a.tags.length > 0 && (
         <div className="mt-5 flex flex-wrap gap-2">
           {a.tags.slice(0, 15).map((t) => (
-            <Link key={t} href={`/fotos?q=${encodeURIComponent(t)}`} className="rounded-full bg-white/[0.06] px-2.5 py-1 text-xs text-white/70 hover:bg-fuchsia-500/20 hover:text-white">
+            <Link key={t} href={`/fotos/buscar?q=${encodeURIComponent(t)}`} className="rounded-full bg-white/[0.06] px-2.5 py-1 text-xs text-white/70 hover:bg-fuchsia-500/20 hover:text-white">
               {t}
             </Link>
           ))}

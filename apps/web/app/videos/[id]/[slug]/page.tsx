@@ -7,11 +7,12 @@ import TubeNav from "../../../../components/tube/TubeNav";
 import VideoCard from "../../../../components/tube/VideoCard";
 import VideoPlayer from "../../../../components/tube/VideoPlayer";
 import VideoActions from "../../../../components/tube/VideoActions";
+import AlbumRail from "../../../../components/tube/photos/AlbumRail";
 import { resolveMediaUrl } from "../../../../lib/api";
 import { jsonLdString } from "../../../../lib/jsonLd";
 import {
   SITE_URL, channelHref, formatDuration, formatViews, isoDuration, slugify, timeAgo, tubeServerFetch, videoHref,
-  type TubeDetail, type TubeItem,
+  type AlbumItem, type TubeDetail, type TubeItem,
 } from "../../../../lib/tube";
 
 type Props = { params: { id: string; slug: string } };
@@ -73,6 +74,9 @@ export default async function WatchPage({ params }: Props) {
 
   const path = videoHref(v);
   const thumb = resolveMediaUrl(v.thumbnailUrl);
+  /* Álbumes relacionados: por categoría si la tiene, si no por la primera etiqueta. */
+  const albumQs = v.category ? `category=${v.category.slug}` : v.tags[0] ? `q=${encodeURIComponent(v.tags[0])}` : "";
+  const albums = await tubeServerFetch<{ albums: AlbumItem[] }>(`/tube/albums?sort=populares${albumQs ? `&${albumQs}` : ""}`, 900);
   const tags = v.tags.length ? v.tags : v.categories || [];
   const uploadDate = v.publishedAt || new Date().toISOString();
 
@@ -192,6 +196,11 @@ export default async function WatchPage({ params }: Props) {
           </div>
         </aside>
       </div>
+      <AlbumRail
+        albums={(albums?.albums || []).slice(0, 14)}
+        title="Álbumes de fotos relacionados"
+        href={v.category ? `/fotos/categoria/${v.category.slug}` : "/fotos"}
+      />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(ld) }} />
     </div>
   );

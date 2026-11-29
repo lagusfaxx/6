@@ -149,7 +149,10 @@ const pornhubProvider: TubeProvider = {
     const params = new URLSearchParams();
     const order = PH_ORDER[sort];
     params.set("ordering", order.ordering);
-    if (order.period) params.set("period", order.period);
+    // Con una búsqueda de texto el periodo semanal/mensual deja muy pocos
+    // resultados: se ordena sobre todo el historial.
+    const searchText = q || bias;
+    if (order.period) params.set("period", searchText && sort !== "recientes" ? "alltime" : order.period);
     params.set("page", String(page));
     params.set("thumbsize", "large_hd");
     if (category?.ph) params.set("category", category.ph);
@@ -289,6 +292,15 @@ const EN_WORDS = new Set(
     "ass tits stepmom stepsister stepbrother wife girlfriend cum huge horny teen babe slut takes gives first time").split(" "),
 );
 
+/* Fuera del listado lo que se presenta como filtrado, robado o grabado a
+   escondidas: aunque el proveedor lo publique, en UZEED no se muestra nada
+   que sugiera contenido sin consentimiento. */
+const BLOCKED_TITLE = /\b(filtrad[oa]s?|se filtr[aó]|filtraci[oó]n|leak(ed|s)?|hidden ?cam|c[aá]mara oculta|esp[ií]a(ndo|da)?|spy ?cam|voyeur|upskirt|dormid[oa]|drunk|borrach[oa])\b/i;
+
+export function isAllowedTitle(title: string): boolean {
+  return !BLOCKED_TITLE.test(title);
+}
+
 export function isSpanishTitle(title: string): boolean {
   const lower = title.toLowerCase();
   const words = lower.match(/[a-záéíóúñü]+/g) || [];
@@ -316,7 +328,7 @@ async function searchProvider(provider: TubeProvider, params: SearchParams): Pro
   const key = (p: number) =>
     `s:${provider.name}:${params.q || ""}:${params.bias || ""}:${params.category?.slug || ""}:${params.sort}:${p}`;
   if (preferredLanguage() === "any") {
-    return cached(key(params.page), () => provider.search(params));
+    return (await cached(key(params.page), () => provider.search(params))).filter((v) => isAllowedTitle(v.title));
   }
   const first = (params.page - 1) * UPSTREAM_PAGES_PER_PAGE + 1;
   const pages = Array.from({ length: UPSTREAM_PAGES_PER_PAGE }, (_, i) => first + i);
@@ -328,7 +340,7 @@ async function searchProvider(provider: TubeProvider, params: SearchParams): Pro
   for (const r of results) {
     if (r.status !== "fulfilled") continue;
     for (const item of r.value) {
-      if (seen.has(item.id)) continue;
+      if (seen.has(item.id) || !isAllowedTitle(item.title)) continue;
       seen.add(item.id);
       all.push(item);
     }
