@@ -637,6 +637,11 @@ model User {
   marketWithdrawals      MarketWithdrawal[]   @relation("MarketWithdrawals")
   marketReviews          MarketReview[]       @relation("MarketReviews")
   adminNotes             AdminUserNote[]      @relation("AdminNotesAbout")
+
+  // UZEED Videos (tube)
+  tubeVideos             TubeVideo[]          @relation("TubeVideosByUser")
+  tubeReactions          TubeReaction[]       @relation("TubeReactionsByUser")
+  tubeEarnings           TubeEarning[]        @relation("TubeEarningsByUser")
 }
 
 model PushSubscription {
@@ -2594,4 +2599,95 @@ model AdminUserNote {
   user User @relation("AdminNotesAbout", fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+
+// ── UZEED Videos ─────────────────────────────────────────────────────────────
+// Sección tipo "tube": el listado mezcla videos de una API externa (no se
+// guardan acá) con los que suben los usuarios, que viven en estas tablas.
+
+enum TubeVideoStatus {
+  PROCESSING
+  PUBLISHED
+  HIDDEN
+  REJECTED
+}
+
+model TubeVideo {
+  id           String          @id @default(uuid()) @db.Uuid
+  ownerId      String          @db.Uuid
+  title        String
+  description  String?
+  tags         String[]        @default([])
+  category     String?
+  videoUrl     String
+  thumbnailUrl String?
+  durationSec  Int             @default(0)
+  width        Int?
+  height       Int?
+  sizeBytes    BigInt          @default(0)
+  status       TubeVideoStatus @default(PUBLISHED)
+  /// Contadores desnormalizados para ordenar el listado sin agregaciones.
+  viewCount    Int             @default(0)
+  likeCount    Int             @default(0)
+  dislikeCount Int             @default(0)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  owner     User           @relation("TubeVideosByUser", fields: [ownerId], references: [id], onDelete: Cascade)
+  views     TubeView[]
+  reactions TubeReaction[]
+  earnings  TubeEarning[]
+
+  @@index([status, createdAt])
+  @@index([status, viewCount])
+  @@index([ownerId, createdAt])
+}
+
+/// Una fila por reproducción contada (se deduplica por visitante cada 6 h).
+model TubeView {
+  id        String    @id @default(uuid()) @db.Uuid
+  videoId   String    @db.Uuid
+  viewerId  String?   @db.Uuid
+  visitorId String?
+  country   String?
+  createdAt DateTime  @default(now())
+
+  video TubeVideo @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@index([videoId, createdAt])
+  @@index([videoId, visitorId, createdAt])
+}
+
+model TubeReaction {
+  id        String   @id @default(uuid()) @db.Uuid
+  videoId   String   @db.Uuid
+  userId    String   @db.Uuid
+  /// 1 = me gusta, -1 = no me gusta
+  value     Int
+  createdAt DateTime @default(now())
+
+  video TubeVideo @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user  User      @relation("TubeReactionsByUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, userId])
+  @@index([userId])
+}
+
+/// Libro de ingresos del creador. La regla de pago (CPM, propinas, reparto
+/// de publicidad) se configura más adelante: el panel ya suma esta tabla.
+model TubeEarning {
+  id        String   @id @default(uuid()) @db.Uuid
+  ownerId   String   @db.Uuid
+  videoId   String?  @db.Uuid
+  amountClp Int
+  source    String
+  note      String?
+  createdAt DateTime @default(now())
+
+  owner User       @relation("TubeEarningsByUser", fields: [ownerId], references: [id], onDelete: Cascade)
+  video TubeVideo? @relation(fields: [videoId], references: [id], onDelete: SetNull)
+
+  @@index([ownerId, createdAt])
+  @@index([videoId])
 }

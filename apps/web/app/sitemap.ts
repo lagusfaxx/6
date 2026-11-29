@@ -6,6 +6,7 @@ import { cleanProfileHref } from "../lib/profileUrl";
 import { COMUNAS } from "../lib/comunas";
 import { fetchMotelDirectory, motelHref, motelsForComuna } from "../lib/motels";
 import { MOTEL_OWNER_LANDINGS } from "../lib/motelOwnerLandings";
+import { TUBE_CATEGORIES, channelHref, videoHref } from "../lib/tube";
 
 type ProfessionalItem = {
   id?: string | null;
@@ -52,6 +53,18 @@ function getApiBaseUrl(): string {
   const candidate =
     process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || DEFAULT_API_URL;
   return normalizeBaseUrl(candidate);
+}
+
+type TubeSitemap = { videos: Array<{ id: string; title: string; updatedAt: string }>; channels: string[] };
+
+async function getTubeSitemap(): Promise<TubeSitemap> {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}/tube/sitemap`, { next: { revalidate: 900 } });
+    if (!res.ok) return { videos: [], channels: [] };
+    return (await res.json()) as TubeSitemap;
+  } catch {
+    return { videos: [], channels: [] };
+  }
 }
 
 function toAbsoluteUrl(baseUrl: string, path: string): string {
@@ -199,6 +212,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Las combinaciones tag+ciudad generaban ~77 URLs de contenido delgado
   // que Google marcaba como "Descubiertas, no indexadas".
   // Se mantienen solo las landing pages por tag y por ciudad por separado.
+
+  // ── UZEED Videos: portada, categorías, canales y videos propios ──
+  // Los videos externos (API) no van: el sitemap de video
+  // (/videos/sitemap.xml) y este listan sólo lo subido en UZEED.
+  add("/videos", "hourly", 0.9);
+  for (const c of TUBE_CATEGORIES) add(`/videos/categoria/${c.slug}`, "daily", 0.8);
+  const tube = await getTubeSitemap();
+  for (const v of tube.videos) add(videoHref(v), "weekly", 0.7, new Date(v.updatedAt));
+  for (const u of tube.channels) add(channelHref(u), "daily", 0.6);
 
   // ── Contenido dinámico ──
   // /live es un redirect temporal a live.uzeed.cl: no va al sitemap.
