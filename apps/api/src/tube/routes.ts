@@ -13,7 +13,7 @@ import { requireAdmin } from "../auth/middleware";
 import { asyncHandler } from "../lib/asyncHandler";
 import { looksLikePlainVideo, safeUploadFilename } from "../lib/uploadFilename";
 import { TUBE_CATEGORIES, findCategory } from "./categories";
-import { getExternalById, isExternalId, searchExternal, type TubeItem, type TubeSort } from "./providers";
+import { getExternalById, isExternalId, isSpanishTitle, searchExternal, type TubeItem, type TubeSort } from "./providers";
 import {
   TUBE_VIDEO_FOLDER,
   absUploadPath,
@@ -250,7 +250,7 @@ tubeRouter.get(
       ]);
       const category = findCategory(row.category);
       const external = await searchExternal({
-        q: row.tags[0] || "",
+        bias: [row.tags[0], category?.bias || "español"].filter(Boolean).join(" "),
         category,
         sort: "populares",
         page: 1,
@@ -286,7 +286,14 @@ tubeRouter.get(
       prisma.tubeVideo
         .findMany({ where: { status: "PUBLISHED" }, orderBy: { viewCount: "desc" }, take: 4, select: localSelect })
         .catch(() => [] as LocalRow[]),
-      searchExternal({ q: video.tags[0] || video.categories[0] || "", category: null, sort: "populares", page: 1, perPage: 18 }),
+      searchExternal({
+        // Relacionados por la primera etiqueta, sesgados a títulos en castellano.
+        bias: [isSpanishTitle(video.title) ? video.tags[0] : "", "español"].filter(Boolean).join(" "),
+        category: null,
+        sort: "populares",
+        page: 1,
+        perPage: 18,
+      }),
     ]);
 
     res.setHeader("Cache-Control", "public, max-age=600");
