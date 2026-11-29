@@ -13,7 +13,8 @@ import { requireAdmin } from "../auth/middleware";
 import { asyncHandler } from "../lib/asyncHandler";
 import { looksLikePlainVideo, safeUploadFilename } from "../lib/uploadFilename";
 import { TUBE_CATEGORIES, findCategory } from "./categories";
-import { getExternalById, isExternalId, searchExternal, type TubeItem, type TubeSort } from "./providers";
+import { getAlbum, getPhoto, listAlbums } from "./albums";
+import { getExternalById, isAllowedTitle, isExternalId, isSpanishTitle, searchExternal, type TubeItem, type TubeSort } from "./providers";
 import {
   TUBE_VIDEO_FOLDER,
   absUploadPath,
@@ -250,7 +251,7 @@ tubeRouter.get(
       ]);
       const category = findCategory(row.category);
       const external = await searchExternal({
-        q: row.tags[0] || "",
+        bias: [row.tags[0], category?.bias || "español"].filter(Boolean).join(" "),
         category,
         sort: "populares",
         page: 1,
@@ -280,13 +281,20 @@ tubeRouter.get(
 
     if (!isExternalId(id)) return res.status(404).json({ error: "NOT_FOUND" });
     const video = await getExternalById(id);
-    if (!video) return res.status(404).json({ error: "NOT_FOUND" });
+    if (!video || !isAllowedTitle(video.title)) return res.status(404).json({ error: "NOT_FOUND" });
 
     const [localRelated, externalRelated] = await Promise.all([
       prisma.tubeVideo
         .findMany({ where: { status: "PUBLISHED" }, orderBy: { viewCount: "desc" }, take: 4, select: localSelect })
         .catch(() => [] as LocalRow[]),
-      searchExternal({ q: video.tags[0] || video.categories[0] || "", category: null, sort: "populares", page: 1, perPage: 18 }),
+      searchExternal({
+        // Relacionados por la primera etiqueta, sesgados a títulos en castellano.
+        bias: [isSpanishTitle(video.title) ? video.tags[0] : "", "español"].filter(Boolean).join(" "),
+        category: null,
+        sort: "populares",
+        page: 1,
+        perPage: 18,
+      }),
     ]);
 
     res.setHeader("Cache-Control", "public, max-age=600");
@@ -438,6 +446,48 @@ tubeRouter.get(
       })),
       channels: Array.from(new Set(rows.map((r) => r.owner.username))),
     });
+  }),
+);
+
+// ── Álbumes de fotos (Pornhub) ──────────────────────────────────────────────
+// Bloque independiente: la web los puede mostrar en cualquier sección.
+
+tubeRouter.get(
+  "/tube/albums",
+  asyncHandler(async (req, res) => {
+    const page = parsePage(req.query.page);
+    const albums = await listAlbums({
+      q: cleanQuery(req.query.q),
+      category: findCategory(req.query.category),
+      sort: parseSort(req.query.sort),
+      page,
+    });
+    res.setHeader("Cache-Control", "public, max-age=600, stale-while-revalidate=1200");
+    res.json({ albums, page, hasMore: albums.length >= 30 });
+  }),
+);
+
+tubeRouter.get(
+  "/tube/albums/:id",
+  asyncHandler(async (req, res) => {
+    const album = await getAlbum(String(req.params.id));
+    if (!album) return res.status(404).json({ error: "NOT_FOUND" });
+    const related = (await listAlbums({ q: album.tags[0] || "", sort: "populares", page: 1 }))
+      .filter((a) => a.id !== album.id)
+      .slice(0, 12);
+    res.setHeader("Cache-Control", "public, max-age=1800");
+    res.json({ album, related });
+  }),
+);
+
+/** Foto en tamaño completo: se pide cuando alguien la abre en la galería. */
+tubeRouter.get(
+  "/tube/photos/:id",
+  asyncHandler(async (req, res) => {
+    const photo = await getPhoto(String(req.params.id));
+    if (!photo) return res.status(404).json({ error: "NOT_FOUND" });
+    res.setHeader("Cache-Control", "public, max-age=21600");
+    res.json({ photo });
   }),
 );
 

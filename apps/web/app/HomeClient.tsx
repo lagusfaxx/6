@@ -39,6 +39,7 @@ import {
   ShoppingBag,
   Sparkles,
   X,
+  Flame,
 } from "lucide-react";
 
 /* ── Trial label ── */
@@ -431,6 +432,9 @@ export default function HomeClient() {
             className="scrollbar-none -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:justify-center sm:overflow-visible sm:px-0"
           >
             {[
+              /* Hot (videos y fotos) va primero y destacado: en el teléfono
+                 es lo que se ve sin deslizar la fila. */
+              { label: "Videos y fotos", href: "/videos", icon: Flame },
               { label: "Escorts", href: "/escorts", icon: Sparkles },
               { label: "Masajistas", href: "/masajistas", icon: Hand },
               { label: "Moteles", href: "/moteles", icon: Hotel },
@@ -440,9 +444,13 @@ export default function HomeClient() {
               <Link
                 key={c.href}
                 href={c.href}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.10] px-3.5 py-1.5 text-xs font-medium text-white/70 transition hover:border-fuchsia-500/35 hover:text-white"
+                className={
+                  c.href === "/videos"
+                    ? "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-fuchsia-600 to-violet-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[0_0_14px_rgba(217,70,239,0.35)] transition hover:brightness-110"
+                    : "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/[0.10] px-3.5 py-1.5 text-xs font-medium text-white/70 transition hover:border-fuchsia-500/35 hover:text-white"
+                }
               >
-                <c.icon className="h-3.5 w-3.5 text-white/40" aria-hidden />
+                <c.icon className={c.href === "/videos" ? "h-3.5 w-3.5 text-white" : "h-3.5 w-3.5 text-white/40"} aria-hidden />
                 {discreetLabel(c.href, c.label, discreet)}
               </Link>
             ))}

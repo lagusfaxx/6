@@ -31,6 +31,7 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
+  Flame,
 } from "lucide-react";
 import Avatar from "./Avatar";
 import useMe from "../hooks/useMe";
@@ -113,6 +114,7 @@ const MEGA_MENU = [
   { label: "Sex Shop", route: "/sexshop", icon: ShoppingBag },
   { label: "Despedidas", route: "/escorts?serviceTags=despedidas", icon: PartyPopper },
   { label: "Contenido", route: "/contenido", icon: Camera },
+  { label: "Hot", route: "/videos", icon: Flame },
 ] as const;
 
 export default function TopHeader() {

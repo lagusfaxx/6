@@ -55,7 +55,7 @@ export default async function ChannelPage({ params, searchParams }: Props) {
   };
 
   return (
-    <div className="min-h-screen bg-[#07070d] px-4 pb-16 text-white sm:px-6">
+    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 text-white sm:px-6 md:mx-0 md:mt-0 md:rounded-2xl">
       <TubeNav />
       <header className="relative mb-8 overflow-hidden rounded-2xl border border-white/[0.07] bg-gradient-to-br from-fuchsia-950/40 via-[#0d0b18] to-violet-950/30 p-5 sm:p-7">
         <div className="flex items-center gap-4">

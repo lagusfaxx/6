@@ -58,10 +58,10 @@ export default function VideoActions({
 
   const total = likes + dislikes;
   const pct = total ? Math.round((likes / total) * 100) : null;
-  const btn = "inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition disabled:opacity-60";
+  const btn = "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition active:scale-95 disabled:opacity-60";
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none]">
       {canReact && (
         <>
           <button type="button" disabled={busy} onClick={() => react(1)} aria-pressed={mine === 1}
@@ -72,11 +72,11 @@ export default function VideoActions({
             className={`${btn} ${mine === -1 ? "border-rose-500/50 bg-rose-500/15 text-rose-300" : "border-white/10 text-white/75 hover:text-white"}`}>
             <ThumbsDown className="h-4 w-4" /> {dislikes}
           </button>
-          {pct != null && <span className="text-xs text-white/45">{pct}% positivo</span>}
+          {pct != null && <span className="shrink-0 text-xs text-white/45">{pct}%</span>}
         </>
       )}
       <button type="button" onClick={share} className={`${btn} border-white/10 text-white/75 hover:text-white`}>
-        {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />} {copied ? "Copiado" : "Compartir"}
+        {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />} <span>{copied ? "Copiado" : "Compartir"}</span>
       </button>
     </div>
   );

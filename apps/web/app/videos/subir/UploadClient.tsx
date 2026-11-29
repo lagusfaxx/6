@@ -129,7 +129,7 @@ export default function UploadClient() {
               onClick={() => inputRef.current?.click()}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); void pick(e.dataTransfer.files?.[0] || null); }}
-              className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-white/15 bg-white/[0.02] text-white/60 transition hover:border-fuchsia-500/50 hover:text-white"
+              className="flex aspect-[16/8] w-full flex-col sm:aspect-video items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-white/15 bg-white/[0.02] text-white/60 transition hover:border-fuchsia-500/50 hover:text-white"
             >
               <UploadCloud className="h-12 w-12" />
               <span className="font-semibold">Arrastra tu video o toca para elegirlo</span>
@@ -193,12 +193,12 @@ export default function UploadClient() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-[#07070d] px-4 pb-16 pt-6 text-white sm:px-6">
+    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 pt-4 text-white sm:px-6 sm:pt-6 md:mx-0 md:mt-0 md:rounded-2xl">
       <div className="mx-auto max-w-5xl">
         <div className="mb-6 flex items-center justify-between gap-3">
           <div>
             <Link href="/videos" className="text-xs text-white/45 hover:text-white">← UZEED Videos</Link>
-            <h1 className="mt-1 text-2xl font-black">Subir video</h1>
+            <h1 className="mt-1 text-xl font-black sm:text-2xl">Subir video</h1>
           </div>
           <Link href="/videos/mis-videos" className="rounded-xl border border-white/10 px-3 py-2 text-sm text-white/70 hover:text-white">Mis videos</Link>
         </div>

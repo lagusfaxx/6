@@ -40,7 +40,7 @@ export default function VideoCard({ video, priority = false }: { video: TubeItem
     <article className="group min-w-0">
       <Link
         href={href}
-        className="relative block aspect-video overflow-hidden rounded-xl bg-white/[0.04] ring-1 ring-white/[0.06] transition group-hover:ring-fuchsia-500/40"
+        className="relative -mx-3 block aspect-video overflow-hidden bg-white/[0.04] min-[480px]:mx-0 min-[480px]:rounded-xl ring-1 ring-white/[0.06] transition group-hover:ring-fuchsia-500/40"
         onMouseEnter={start}
         onMouseLeave={stop}
         onTouchStart={start}
@@ -70,7 +70,7 @@ export default function VideoCard({ video, priority = false }: { video: TubeItem
         <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/50 to-transparent opacity-0 transition group-hover:opacity-100" />
       </Link>
 
-      <div className="mt-2 flex gap-2.5">
+      <div className="mt-2 flex gap-2.5 px-0.5">
         {video.uploader && (
           <Link href={channelHref(video.uploader.username)} className="shrink-0" aria-label={`Canal de ${video.uploader.displayName || video.uploader.username}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -85,7 +85,7 @@ export default function VideoCard({ video, priority = false }: { video: TubeItem
           </Link>
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="line-clamp-2 text-[13px] font-medium leading-snug text-white/90 group-hover:text-white">
+          <h3 className="line-clamp-2 text-sm font-medium sm:text-[13px] leading-snug text-white/90 group-hover:text-white">
             <Link href={href}>{video.title}</Link>
           </h3>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-white/45">

@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import TubeListing from "../../../../components/tube/TubeListing";
+import AlbumRail from "../../../../components/tube/photos/AlbumRail";
 import {
-  TUBE_CATEGORIES, findTubeCategory, listQuery, parsePageParam, parseSortParam, tubeServerFetch, type TubeListResponse,
+  TUBE_CATEGORIES, findTubeCategory, listQuery, parsePageParam, parseSortParam, tubeServerFetch, type AlbumItem, type TubeListResponse,
 } from "../../../../lib/tube";
 
 type Props = { params: { slug: string }; searchParams: { page?: string; sort?: string } };
@@ -34,7 +35,10 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (!cat) notFound();
   const page = parsePageParam(searchParams.page);
   const sort = parseSortParam(searchParams.sort);
-  const data = await tubeServerFetch<TubeListResponse>(`/tube/videos${listQuery({ category: cat.slug, page, sort })}`, 600);
+  const [data, albums] = await Promise.all([
+    tubeServerFetch<TubeListResponse>(`/tube/videos${listQuery({ category: cat.slug, page, sort })}`, 600),
+    page === 1 ? tubeServerFetch<{ albums: AlbumItem[] }>(`/tube/albums?category=${cat.slug}&sort=populares`, 900) : Promise.resolve(null),
+  ]);
   const base = `/videos/categoria/${cat.slug}`;
   const related = TUBE_CATEGORIES.filter((c) => c.slug !== cat.slug).slice(0, 12);
 
@@ -47,6 +51,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       hasMore={Boolean(data?.hasMore)}
       sort={sort}
       activeCategory={cat.slug}
+      rail={<AlbumRail albums={(albums?.albums || []).slice(0, 14)} title={`Fotos de ${cat.name.toLowerCase()}`} href={`/fotos/categoria/${cat.slug}`} />}
       hrefFor={(p) => `${base}${listQuery({ page: p.page, sort: p.sort })}`}
       breadcrumbs={[
         { name: "Inicio", path: "/" },

@@ -11,11 +11,13 @@ export type TubeCategory = {
   ph: string;
   /** Término de búsqueda en Eporner. */
   ep: string;
+  /** Palabra para sesgar a títulos en castellano (por defecto "español"). */
+  bias?: string;
 };
 
 export const TUBE_CATEGORIES: TubeCategory[] = [
   { slug: "latinas", name: "Latinas", ph: "latina", ep: "latina" },
-  { slug: "chilenas", name: "Chilenas", ph: "latina", ep: "chilena" },
+  { slug: "chilenas", name: "Chilenas", ph: "latina", ep: "chilena", bias: "chilena" },
   { slug: "amateur", name: "Amateur", ph: "amateur", ep: "amateur" },
   { slug: "caseros", name: "Caseros", ph: "verified-amateurs", ep: "homemade" },
   { slug: "parejas-reales", name: "Parejas reales", ph: "real-couples", ep: "couple" },
@@ -41,7 +43,7 @@ export const TUBE_CATEGORIES: TubeCategory[] = [
   { slug: "romantico", name: "Romántico", ph: "romantic", ep: "romantic" },
   { slug: "lenceria", name: "Lencería", ph: "striptease", ep: "lingerie" },
   { slug: "japonesas", name: "Japonesas", ph: "japanese", ep: "japanese" },
-  { slug: "brasilenas", name: "Brasileñas", ph: "brazilian", ep: "brazilian" },
+  { slug: "brasilenas", name: "Brasileñas", ph: "brazilian", ep: "brazilian", bias: "brasileña" },
 ];
 
 const BY_SLUG = new Map(TUBE_CATEGORIES.map((c) => [c.slug, c]));

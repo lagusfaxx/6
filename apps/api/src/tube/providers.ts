@@ -49,6 +49,8 @@ export type TubeExternalDetail = TubeItem & {
 
 export type SearchParams = {
   q?: string;
+  /** Palabra que se suma a la búsqueda para sesgar el idioma (ej. "español"). */
+  bias?: string;
   category?: TubeCategory | null;
   sort: TubeSort;
   page: number;
@@ -143,18 +145,22 @@ function mapPornhub(v: any): TubeExternalDetail | null {
 const pornhubProvider: TubeProvider = {
   prefix: "ph",
   name: "pornhub",
-  async search({ q, category, sort, page }) {
+  async search({ q, bias, category, sort, page }) {
     const params = new URLSearchParams();
     const order = PH_ORDER[sort];
     params.set("ordering", order.ordering);
-    if (order.period) params.set("period", order.period);
+    // Con una búsqueda de texto el periodo semanal/mensual deja muy pocos
+    // resultados: se ordena sobre todo el historial.
+    const searchText = q || bias;
+    if (order.period) params.set("period", searchText && sort !== "recientes" ? "alltime" : order.period);
     params.set("page", String(page));
     params.set("thumbsize", "large_hd");
-    if (q) params.set("search", q);
     if (category?.ph) params.set("category", category.ph);
-    // Sin búsqueda ni categoría, la API exige algún criterio: se usa el
-    // público por defecto del sitio.
-    if (!q && !category) params.set("search", "latina");
+    // El buscador de Pornhub es por coincidencia de palabras: sumar
+    // "español" a una búsqueda vacía o de categoría trae mayoría de títulos
+    // en castellano. Si la persona escribió algo, se respeta tal cual.
+    const search = q || bias || (!category ? "latina" : "");
+    if (search) params.set("search", search);
     const data = await fetchJson(`${PH_BASE}/search?${params.toString()}`);
     const list: any[] = Array.isArray(data?.videos) ? data.videos : [];
     // Las categorías de Pornhub mezclan contenido gay y trans (y el campo
@@ -214,9 +220,9 @@ function mapEporner(v: any): TubeExternalDetail | null {
 const epornerProvider: TubeProvider = {
   prefix: "ep",
   name: "eporner",
-  async search({ q, category, sort, page, perPage }) {
+  async search({ q, bias, category, sort, page, perPage }) {
     const params = new URLSearchParams({
-      query: [q, category?.ep].filter(Boolean).join(" ") || "all",
+      query: [q || bias, category?.ep].filter(Boolean).join(" ") || "all",
       per_page: String(perPage),
       page: String(page),
       thumbsize: "big",
@@ -268,12 +274,96 @@ async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   return value;
 }
 
+// ── Idioma ──────────────────────────────────────────────────────────────────
+
+/* Detección simple por palabras frecuentes: alcanza para separar títulos en
+   castellano de los en inglés sin depender de ningún servicio externo. */
+const ES_WORDS = new Set(
+  ("de la el los las que y en un una con mi me se por para su sus del al le lo como pero muy mas cuando esta este mientras " +
+    "porque sin hasta tu te ya rico rica follando cogiendo culo tetas polla verga pija coño concha esposa novia novio amiga " +
+    "hermanastra hermanastro madrastra padrastro vecina vecino caliente cachonda puta follada cogida corrida leche mamada " +
+    "chupando chupa follar coger sexo casero casera chilena latina mexicana colombiana argentina peruana venezolana cubana " +
+    "jefe jefa primera vez quiere deja dejo hace hizo fue era soy eres estoy nos ella el él gorda flaca rubia morena " +
+    "anal duro dura grande grandes pequeña joven madura")
+    .split(" "),
+);
+const EN_WORDS = new Set(
+  ("the and with my her his gets got fucked fucks fucking big in on of to is for while she he you your hot cock pussy " +
+    "ass tits stepmom stepsister stepbrother wife girlfriend cum huge horny teen babe slut takes gives first time").split(" "),
+);
+
+/* Fuera del listado lo que se presenta como filtrado, robado o grabado a
+   escondidas: aunque el proveedor lo publique, en UZEED no se muestra nada
+   que sugiera contenido sin consentimiento. */
+const BLOCKED_TITLE = /\b(filtrad[oa]s?|se filtr[aó]|filtraci[oó]n|leak(ed|s)?|hidden ?cam|c[aá]mara oculta|esp[ií]a(ndo|da)?|spy ?cam|voyeur|upskirt|dormid[oa]|drunk|borrach[oa])\b/i;
+
+export function isAllowedTitle(title: string): boolean {
+  return !BLOCKED_TITLE.test(title);
+}
+
+export function isSpanishTitle(title: string): boolean {
+  const lower = title.toLowerCase();
+  const words = lower.match(/[a-záéíóúñü]+/g) || [];
+  let es = 0;
+  let en = 0;
+  for (const w of words) {
+    if (ES_WORDS.has(w)) es++;
+    if (EN_WORDS.has(w)) en++;
+  }
+  if (/[ñ¿¡]/.test(lower) && es >= 1 && es >= en) return true;
+  return es >= 2 && es > en;
+}
+
+/** "es" (por defecto): prioriza títulos en castellano. "any": sin filtro. */
+function preferredLanguage(): "es" | "any" {
+  return (process.env.TUBE_LANGUAGE || "es").toLowerCase() === "any" ? "any" : "es";
+}
+
+/** Por cada página del listado se piden varias al proveedor para tener de dónde filtrar. */
+const UPSTREAM_PAGES_PER_PAGE = 3;
+/** Con al menos esta cantidad en castellano no se rellena con otros idiomas. */
+const MIN_SPANISH = 12;
+
+async function searchProvider(provider: TubeProvider, params: SearchParams): Promise<TubeItem[]> {
+  const key = (p: number) =>
+    `s:${provider.name}:${params.q || ""}:${params.bias || ""}:${params.category?.slug || ""}:${params.sort}:${p}`;
+  if (preferredLanguage() === "any") {
+    return (await cached(key(params.page), () => provider.search(params))).filter((v) => isAllowedTitle(v.title));
+  }
+  const first = (params.page - 1) * UPSTREAM_PAGES_PER_PAGE + 1;
+  const pages = Array.from({ length: UPSTREAM_PAGES_PER_PAGE }, (_, i) => first + i);
+  const results = await Promise.allSettled(
+    pages.map((p) => cached(key(p), () => provider.search({ ...params, page: p }))),
+  );
+  const seen = new Set<string>();
+  const all: TubeItem[] = [];
+  for (const r of results) {
+    if (r.status !== "fulfilled") continue;
+    for (const item of r.value) {
+      if (seen.has(item.id) || !isAllowedTitle(item.title)) continue;
+      seen.add(item.id);
+      all.push(item);
+    }
+  }
+  if (!all.length && results.every((r) => r.status === "rejected")) {
+    throw (results[0] as PromiseRejectedResult).reason;
+  }
+  const spanish = all.filter((v) => isSpanishTitle(v.title));
+  if (spanish.length >= MIN_SPANISH) return spanish;
+  // Pocos en castellano (categorías de nicho o búsquedas en otro idioma):
+  // van primero y se completa con el resto.
+  return spanish.concat(all.filter((v) => !isSpanishTitle(v.title)));
+}
+
 /** Busca en el primer proveedor que responda. Nunca lanza: sin externos, []. */
 export async function searchExternal(params: SearchParams): Promise<TubeItem[]> {
+  const withBias: SearchParams = {
+    ...params,
+    bias: params.q ? undefined : params.bias ?? params.category?.bias ?? (preferredLanguage() === "es" ? "español" : undefined),
+  };
   for (const provider of activeProviders()) {
-    const key = `s:${provider.name}:${params.q || ""}:${params.category?.slug || ""}:${params.sort}:${params.page}`;
     try {
-      const items = await cached(key, () => provider.search(params));
+      const items = await searchProvider(provider, withBias);
       if (items.length) return items.slice(0, params.perPage);
     } catch (err) {
       console.warn(`[tube] ${provider.name} search failed:`, (err as Error).message);

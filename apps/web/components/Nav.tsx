@@ -18,13 +18,23 @@ import {
   Radio,
   HelpCircle,
   ShieldCheck,
-  PlayCircle,
+  Flame,
 } from "lucide-react";
 import useMe from "../hooks/useMe";
+import { HOT_LANDINGS } from "../lib/hotLandings";
 import { canOpenAdmin, isTeamStaff } from "../lib/adminAccess";
 import { useForumNotifications } from "./ForumNotifications";
 import { useChatNotifications } from "./ChatNotifications";
 import { LiveCountBadge } from "./navigation/LiveCountBadge";
+
+/** /videos y /fotos son la misma sección (Hot): el botón queda marcado en ambas. */
+function isNavActive(href: string, pathname: string): boolean {
+  if (href === "/") return pathname === "/";
+  if (href === "/videos") {
+    return pathname.startsWith("/videos") || pathname.startsWith("/fotos") || HOT_LANDINGS.some((l) => pathname === `/${l.slug}`);
+  }
+  return pathname.startsWith(href);
+}
 
 type NavItem = {
   href: string;
@@ -40,7 +50,7 @@ const clientItems: NavItem[] = [
   { href: "/", label: "Inicio", icon: Home, protected: false },
   { href: "/cerca", label: "Cerca tuyo", icon: MapPin, protected: false },
   { href: "/contenido", label: "Contenido", icon: Camera, protected: false },
-  { href: "/videos", label: "Videos", icon: PlayCircle, protected: false },
+  { href: "/videos", label: "Hot", icon: Flame, protected: false },
   { href: LIVE_EXTERNAL_URL, label: "En Vivo", icon: Radio, protected: false },
   { href: "/favoritos", label: "Favoritos", icon: Heart, protected: true },
   { href: "/chats", label: "Chat", icon: MessageCircle, protected: true },
@@ -54,10 +64,15 @@ const motelItems: NavItem[] = [
   { href: "/cuenta", label: "Cuenta", icon: User, protected: true },
 ];
 
-/* Bottom bar shows max 5 items on mobile – "En Vivo" is a key feature */
+/* Barra inferior: 6 botones. Para que entren cómodos en 360 px el activo se
+   marca con una línea arriba (no con un recuadro que ocupa ancho) y las
+   etiquetas no se cortan en dos líneas. */
 const mobileClientItems: NavItem[] = [
   { href: "/", label: "Inicio", icon: Home, protected: false },
   { href: LIVE_EXTERNAL_URL, label: "En Vivo", icon: Radio, protected: false },
+  /* Hot (videos + fotos) al centro: la mayoría llega por teléfono y es la
+     sección con más contenido para navegar sin cuenta. */
+  { href: "/videos", label: "Hot", icon: Flame, protected: false },
   { href: "/cerca", label: "Cerca", icon: MapPin, protected: false },
   { href: "/chats", label: "Chat", icon: MessageCircle, protected: true },
   { href: "/cuenta", label: "Cuenta", icon: User, protected: false },
@@ -139,11 +154,7 @@ export default function Nav() {
           <div className="space-y-0.5">
             {sidebarItems.map((item) => {
               const isExternal = item.href.startsWith("http");
-              const active = isExternal
-                ? false
-                : item.href === "/"
-                  ? pathname === "/"
-                  : pathname.startsWith(item.href);
+              const active = isExternal ? false : isNavActive(item.href, pathname);
               const Icon = item.icon;
               const isLive = item.label === "En Vivo";
               const href = item.protected && !isAuthed && !isExternal
@@ -291,25 +302,37 @@ export default function Nav() {
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-fuchsia-500/25 to-transparent" />
 
         <div
-          className="mx-auto grid max-w-[520px] px-1 py-1"
+          className="mx-auto grid max-w-[560px] px-0.5"
           style={{ gridTemplateColumns: `repeat(${mobileItems.length}, minmax(0, 1fr))` }}
         >
           {mobileItems.map((item) => {
             const isExternal = item.href.startsWith("http");
-            const active = isExternal
-              ? false
-              : item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
+            const active = isExternal ? false : isNavActive(item.href, pathname);
             const Icon = item.icon;
             const isLive = item.label === "En Vivo";
             const href = item.protected && !isAuthed && !isExternal
               ? `/login?next=${encodeURIComponent(item.href)}`
               : item.href;
+            const isVideos = item.href === "/videos";
             const inner = (
               <>
-                <div className={`relative rounded-xl p-1.5 transition-all duration-200 ${active ? "bg-gradient-to-br from-fuchsia-500/20 to-violet-500/10 shadow-[0_0_12px_rgba(217,70,239,0.15)]" : ""}`}>
-                  <Icon className={`h-5 w-5 transition-colors ${active ? "text-fuchsia-400" : "text-white/45"}`} />
+                {/* Indicador del activo: línea arriba, no ocupa ancho. */}
+                <span
+                  aria-hidden
+                  className={`absolute inset-x-3 top-0 h-[2px] rounded-full bg-gradient-to-r from-fuchsia-500 to-violet-500 transition-opacity ${active ? "opacity-100" : "opacity-0"}`}
+                />
+                <div
+                  className={`relative flex h-8 w-8 items-center justify-center rounded-full transition-all duration-200 ${
+                    isVideos
+                      ? active
+                        ? "bg-gradient-to-br from-fuchsia-500 to-violet-600 shadow-[0_0_14px_rgba(217,70,239,0.45)]"
+                        : "bg-gradient-to-br from-fuchsia-500/25 to-violet-600/25"
+                      : active
+                        ? "bg-fuchsia-500/15"
+                        : ""
+                  }`}
+                >
+                  <Icon className={`h-[19px] w-[19px] transition-colors ${isVideos ? "text-white" : active ? "text-fuchsia-400" : "text-white/50"}`} />
                   {isLive && <LiveCountBadge variant="dot" />}
                   {item.href === "/chats" && chatUnread > 0 && (
                     <span className="absolute -right-1 -top-1 min-w-[16px] rounded-full bg-fuchsia-500 px-1 py-[1px] text-center text-[9px] font-bold leading-none text-white shadow-[0_0_8px_rgba(217,70,239,0.6)]">
@@ -317,12 +340,12 @@ export default function Nav() {
                     </span>
                   )}
                 </div>
-                <span className={`transition-colors ${active ? "text-fuchsia-300 font-semibold" : "text-white/45"}`}>
+                <span className={`max-w-full truncate whitespace-nowrap leading-tight transition-colors ${active ? "font-semibold text-fuchsia-300" : isVideos ? "font-medium text-white/80" : "text-white/50"}`}>
                   {item.label}
                 </span>
               </>
             );
-            const className = "flex flex-col items-center gap-0.5 py-2 text-[10px] transition-all duration-200";
+            const className = "relative flex min-w-0 flex-col items-center gap-0.5 pb-1.5 pt-2 text-[10px] tracking-tight transition-all duration-200 active:scale-95";
             return isExternal ? (
               <a key={item.href} href={href} className={className}>
                 {inner}

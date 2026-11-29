@@ -7,11 +7,12 @@ import TubeNav from "../../../../components/tube/TubeNav";
 import VideoCard from "../../../../components/tube/VideoCard";
 import VideoPlayer from "../../../../components/tube/VideoPlayer";
 import VideoActions from "../../../../components/tube/VideoActions";
+import AlbumRail from "../../../../components/tube/photos/AlbumRail";
 import { resolveMediaUrl } from "../../../../lib/api";
 import { jsonLdString } from "../../../../lib/jsonLd";
 import {
   SITE_URL, channelHref, formatDuration, formatViews, isoDuration, slugify, timeAgo, tubeServerFetch, videoHref,
-  type TubeDetail, type TubeItem,
+  type AlbumItem, type TubeDetail, type TubeItem,
 } from "../../../../lib/tube";
 
 type Props = { params: { id: string; slug: string } };
@@ -73,6 +74,9 @@ export default async function WatchPage({ params }: Props) {
 
   const path = videoHref(v);
   const thumb = resolveMediaUrl(v.thumbnailUrl);
+  /* Álbumes relacionados: por categoría si la tiene, si no por la primera etiqueta. */
+  const albumQs = v.category ? `category=${v.category.slug}` : v.tags[0] ? `q=${encodeURIComponent(v.tags[0])}` : "";
+  const albums = await tubeServerFetch<{ albums: AlbumItem[] }>(`/tube/albums?sort=populares${albumQs ? `&${albumQs}` : ""}`, 900);
   const tags = v.tags.length ? v.tags : v.categories || [];
   const uploadDate = v.publishedAt || new Date().toISOString();
 
@@ -113,9 +117,9 @@ export default async function WatchPage({ params }: Props) {
   ];
 
   return (
-    <div className="min-h-screen bg-[#07070d] px-4 pb-16 text-white sm:px-6">
+    <div className="-mx-4 -mt-2 min-h-screen bg-[#07070d] px-3 pb-16 text-white sm:px-6 md:mx-0 md:mt-0 md:rounded-2xl">
       <TubeNav activeCategory={v.category?.slug} />
-      <nav aria-label="Ruta" className="mb-3 text-xs text-white/40">
+      <nav aria-label="Ruta" className="mb-3 hidden text-xs text-white/40 sm:block">
         <Link href="/videos" className="hover:text-white">Videos</Link>
         {v.category && (
           <>
@@ -125,7 +129,7 @@ export default async function WatchPage({ params }: Props) {
         )}
       </nav>
 
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid gap-6 sm:gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
         <main className="min-w-0">
           {v.status && v.status !== "PUBLISHED" && (
             <p className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">
@@ -134,9 +138,9 @@ export default async function WatchPage({ params }: Props) {
           )}
           <VideoPlayer videoId={v.id} title={v.title} videoUrl={v.videoUrl} embedUrl={v.embedUrl} poster={v.thumbnailUrl} />
 
-          <h1 className="mt-4 text-xl font-bold leading-snug sm:text-2xl">{v.title}</h1>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3 text-sm text-white/55">
+          <h1 className="mt-3 text-lg font-bold leading-snug sm:mt-4 sm:text-2xl">{v.title}</h1>
+          <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/55 sm:text-sm">
               <span className="inline-flex items-center gap-1.5"><Eye className="h-4 w-4" /> {v.views.toLocaleString("es-CL")} vistas</span>
               {v.durationSec > 0 && <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4" /> {formatDuration(v.durationSec)}</span>}
               {v.publishedAt && <time dateTime={v.publishedAt}>{timeAgo(v.publishedAt)}</time>}
@@ -183,7 +187,7 @@ export default async function WatchPage({ params }: Props) {
           )}
         </main>
 
-        <aside aria-label="Videos relacionados" className="min-w-0">
+        <aside aria-label="Videos relacionados" className="min-w-0 border-t border-white/[0.06] pt-5 xl:border-0 xl:pt-0">
           <h2 className="mb-4 text-base font-bold">Videos relacionados</h2>
           <div className="grid grid-cols-1 gap-5 min-[420px]:grid-cols-2 xl:grid-cols-1">
             {data.related.map((r) => (
@@ -192,6 +196,11 @@ export default async function WatchPage({ params }: Props) {
           </div>
         </aside>
       </div>
+      <AlbumRail
+        albums={(albums?.albums || []).slice(0, 14)}
+        title="Álbumes de fotos relacionados"
+        href={v.category ? `/fotos/categoria/${v.category.slug}` : "/fotos"}
+      />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(ld) }} />
     </div>
   );
