@@ -280,3 +280,45 @@ export async function getPhoto(id: string): Promise<PhotoDetail | null> {
     return null;
   }
 }
+
+
+// ── Destacados (promoción de Hot en inicio y listados) ──────────────────────
+
+/* Las portadas del listado de Pornhub vienen en 150x188: en una tarjeta
+   grande se ven borrosas. Para los destacados se usa como portada la primera
+   foto del álbum en tamaño completo (~575x724). Son pocos álbumes y el
+   resultado queda en caché, así que a Pornhub se le piden unas pocas páginas
+   cada cierto rato, no por visita. */
+export type FeaturedSet = "home" | "listing";
+
+const FEATURED_TTL = 60 * 60 * 1000;
+const FEATURED_COUNT = 12;
+
+export async function featuredAlbums(set: FeaturedSet, find: (slug: string) => TubeCategory | null): Promise<AlbumItem[]> {
+  if (!albumsEnabled()) return [];
+  return cached(`f:${set}`, FEATURED_TTL, async () => {
+    const sources: Array<{ q?: string; category?: TubeCategory | null }> =
+      set === "home"
+        ? [{ category: find("chilenas") }, { category: find("caseros") }, { category: find("latinas") }]
+        : [{ category: find("chilenas") }, { q: "chile" }, { category: find("latinas") }];
+    const lists = await Promise.all(sources.map((src) => listAlbums({ ...src, sort: "populares", page: 1 })));
+    const seen = new Set<string>();
+    const picked: AlbumItem[] = [];
+    for (const a of lists.flat()) {
+      if (seen.has(a.id)) continue;
+      seen.add(a.id);
+      picked.push(a);
+      if (picked.length >= FEATURED_COUNT) break;
+    }
+    const withHd = await Promise.all(
+      picked.map(async (a) => {
+        const album = await getAlbum(a.id);
+        const first = album?.photos[0];
+        if (!first) return a;
+        const photo = await getPhoto(first.id);
+        return { ...a, coverUrl: photo?.imageUrl || first.thumbUrl || a.coverUrl };
+      }),
+    );
+    return withHd.filter((a) => a.coverUrl);
+  }).catch(() => []);
+}
