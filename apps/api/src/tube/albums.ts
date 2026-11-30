@@ -15,6 +15,7 @@
 
 import type { TubeCategory } from "./categories";
 import { isAllowedTitle } from "./providers";
+import { assertNotPaused, noteUpstreamStatus } from "./upstreamGuard";
 
 const BASE = "https://es.pornhub.com";
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
@@ -78,6 +79,7 @@ function release() {
 }
 
 async function fetchHtml(path: string): Promise<string> {
+  assertNotPaused("pornhub");
   await acquire();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -86,7 +88,10 @@ async function fetchHtml(path: string): Promise<string> {
       signal: controller.signal,
       headers: { "User-Agent": UA, "Accept-Language": "es-CL,es;q=0.9", Accept: "text/html" },
     });
-    if (!res.ok) throw new Error(`UPSTREAM_${res.status}`);
+    if (!res.ok) {
+      noteUpstreamStatus("pornhub", res.status);
+      throw new Error(`UPSTREAM_${res.status}`);
+    }
     return await res.text();
   } finally {
     clearTimeout(timer);
@@ -121,9 +126,14 @@ async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>): Pr
 
 /* Las portadas del listado traen un token que vence en 24 h: el listado se
    cachea mucho menos que eso. Las fotos (ei.phncdn.com) no vencen. */
-const LIST_TTL = 30 * 60 * 1000;
-const ALBUM_TTL = 3 * 60 * 60 * 1000;
-const PHOTO_TTL = 12 * 60 * 60 * 1000;
+/* Cachés largas: los buscadores recorren muchos álbumes y cada visita
+   pedía la página a Pornhub (así se llegó al bloqueo 403). Los listados se
+   quedan bajo 24 h porque sus portadas traen un token que vence en 24 h. */
+const LIST_TTL = 6 * 60 * 60 * 1000;
+const ALBUM_TTL = 24 * 60 * 60 * 1000;
+const PHOTO_TTL = 24 * 60 * 60 * 1000;
+/** Un álbum/foto que falló no se vuelve a pedir en 1 h (evita repetir errores). */
+const MISS_TTL = 60 * 60 * 1000;
 
 // ── Parsers ─────────────────────────────────────────────────────────────────
 
@@ -256,7 +266,7 @@ export async function listAlbums(params: {
   try {
     return await cached(`l:${url}`, LIST_TTL, async () => parseAlbumList(await fetchHtml(url)));
   } catch (err) {
-    console.warn("[tube/albums] list failed:", (err as Error).message);
+    if ((err as Error).message !== "UPSTREAM_PAUSED") console.warn("[tube/albums] list failed:", (err as Error).message);
     return [];
   }
 }
@@ -266,7 +276,8 @@ export async function getAlbum(id: string): Promise<AlbumDetail | null> {
   try {
     return await cached(`a:${id}`, ALBUM_TTL, async () => parseAlbum(await fetchHtml(`/album/${id}`), id));
   } catch (err) {
-    console.warn("[tube/albums] album failed:", id, (err as Error).message);
+    if ((err as Error).message !== "UPSTREAM_PAUSED") cache.set(`a:${id}`, { at: Date.now(), ttl: MISS_TTL, value: null });
+    if ((err as Error).message !== "UPSTREAM_PAUSED") console.warn("[tube/albums] album failed:", id, (err as Error).message);
     return null;
   }
 }
@@ -276,7 +287,8 @@ export async function getPhoto(id: string): Promise<PhotoDetail | null> {
   try {
     return await cached(`p:${id}`, PHOTO_TTL, async () => parsePhoto(await fetchHtml(`/photo/${id}`), id));
   } catch (err) {
-    console.warn("[tube/albums] photo failed:", id, (err as Error).message);
+    if ((err as Error).message !== "UPSTREAM_PAUSED") cache.set(`p:${id}`, { at: Date.now(), ttl: MISS_TTL, value: null });
+    if ((err as Error).message !== "UPSTREAM_PAUSED") console.warn("[tube/albums] photo failed:", id, (err as Error).message);
     return null;
   }
 }
@@ -291,7 +303,7 @@ export async function getPhoto(id: string): Promise<PhotoDetail | null> {
    cada cierto rato, no por visita. */
 export type FeaturedSet = "home" | "listing";
 
-const FEATURED_TTL = 60 * 60 * 1000;
+const FEATURED_TTL = 6 * 60 * 60 * 1000;
 const FEATURED_COUNT = 12;
 
 export async function featuredAlbums(set: FeaturedSet, find: (slug: string) => TubeCategory | null): Promise<AlbumItem[]> {

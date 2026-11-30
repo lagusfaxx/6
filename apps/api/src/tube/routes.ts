@@ -14,6 +14,7 @@ import { asyncHandler } from "../lib/asyncHandler";
 import { looksLikePlainVideo, safeUploadFilename } from "../lib/uploadFilename";
 import { TUBE_CATEGORIES, findCategory } from "./categories";
 import { featuredAlbums, getAlbum, getPhoto, listAlbums } from "./albums";
+import { upstreamPauseStatus } from "./upstreamGuard";
 import { getExternalById, isAllowedTitle, isExternalId, isSpanishTitle, searchExternal, type TubeItem, type TubeSort } from "./providers";
 import {
   TUBE_VIDEO_FOLDER,
@@ -855,7 +856,7 @@ tubeRouter.get(
       probe("eporner_api", "https://www.eporner.com/api/v2/video/search/?query=latina&per_page=1&format=json"),
       probe("ip_del_servidor", "https://ipinfo.io/json"),
     ]);
-    res.json({ at: new Date().toISOString(), results });
+    res.json({ at: new Date().toISOString(), pausados: upstreamPauseStatus(), results });
   }),
 );
 

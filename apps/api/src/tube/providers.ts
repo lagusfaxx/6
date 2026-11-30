@@ -14,6 +14,7 @@
  */
 
 import { TUBE_CATEGORIES, type TubeCategory } from "./categories";
+import { assertNotPaused, noteUpstreamStatus, providerKey } from "./upstreamGuard";
 
 export type TubeSort = "recientes" | "populares" | "mejor-valorados";
 
@@ -68,6 +69,8 @@ export interface TubeProvider {
 const FETCH_TIMEOUT_MS = 8000;
 
 async function fetchJson(url: string): Promise<any> {
+  const key = providerKey(url);
+  assertNotPaused(key);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
@@ -75,7 +78,10 @@ async function fetchJson(url: string): Promise<any> {
       signal: controller.signal,
       headers: { Accept: "application/json", "User-Agent": "Mozilla/5.0 (compatible; UzeedVideos/1.0)" },
     });
-    if (!res.ok) throw new Error(`UPSTREAM_${res.status}`);
+    if (!res.ok) {
+      noteUpstreamStatus(key, res.status);
+      throw new Error(`UPSTREAM_${res.status}`);
+    }
     return await res.json();
   } finally {
     clearTimeout(timer);
@@ -258,19 +264,22 @@ function activeProviders(): TubeProvider[] {
     .filter(Boolean);
 }
 
-const CACHE_TTL_MS = 10 * 60 * 1000;
-const CACHE_MAX = 600;
-const cache = new Map<string, { at: number; value: unknown }>();
+/* Búsquedas 30 min; el detalle de un video casi no cambia: 24 h (los
+   buscadores recorren muchas fichas y cada una pedía el video otra vez). */
+const CACHE_TTL_MS = 30 * 60 * 1000;
+const DETAIL_TTL_MS = 24 * 60 * 60 * 1000;
+const CACHE_MAX = 3000;
+const cache = new Map<string, { at: number; ttl: number; value: unknown }>();
 
-async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+async function cached<T>(key: string, load: () => Promise<T>, ttl = CACHE_TTL_MS): Promise<T> {
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value as T;
+  if (hit && Date.now() - hit.at < hit.ttl) return hit.value as T;
   const value = await load();
   if (cache.size >= CACHE_MAX) {
     const oldest = cache.keys().next().value;
     if (oldest) cache.delete(oldest);
   }
-  cache.set(key, { at: Date.now(), value });
+  cache.set(key, { at: Date.now(), ttl, value });
   return value;
 }
 
@@ -366,7 +375,7 @@ export async function searchExternal(params: SearchParams): Promise<TubeItem[]> 
       const items = await searchProvider(provider, withBias);
       if (items.length) return items.slice(0, params.perPage);
     } catch (err) {
-      console.warn(`[tube] ${provider.name} search failed:`, (err as Error).message);
+      if ((err as Error).message !== "UPSTREAM_PAUSED") console.warn(`[tube] ${provider.name} search failed:`, (err as Error).message);
     }
   }
   return [];
@@ -379,9 +388,9 @@ export async function getExternalById(publicId: string): Promise<TubeExternalDet
   const provider = Object.values(PROVIDERS).find((p) => p.prefix === match[1]);
   if (!provider) return null;
   try {
-    return await cached(`v:${publicId}`, () => provider.getById(match[2]));
+    return await cached(`v:${publicId}`, () => provider.getById(match[2]), DETAIL_TTL_MS);
   } catch (err) {
-    console.warn(`[tube] ${provider.name} getById failed:`, (err as Error).message);
+    if ((err as Error).message !== "UPSTREAM_PAUSED") console.warn(`[tube] ${provider.name} getById failed:`, (err as Error).message);
     return null;
   }
 }
