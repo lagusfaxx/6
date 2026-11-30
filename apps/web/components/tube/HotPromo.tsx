@@ -96,6 +96,34 @@ function AlbumTile({ a }: { a: AlbumItem }) {
   );
 }
 
+/* Listados de escorts: fotos de chilenas primero (hay pocas: las que tienen
+   la etiqueta chilena o chile) y se completa con latinas populares. */
+let chileAlbumCache: Promise<AlbumItem[]> | null = null;
+function loadChileanAlbums(): Promise<AlbumItem[]> {
+  if (!chileAlbumCache) {
+    const get = (qs: string) =>
+      apiFetch<{ albums: AlbumItem[] }>(`/tube/albums?${qs}`)
+        .then((r) => r?.albums ?? [])
+        .catch(() => [] as AlbumItem[]);
+    chileAlbumCache = Promise.all([
+      get("category=chilenas&sort=populares"),
+      get("q=chile&sort=populares"),
+      get("category=latinas&sort=populares"),
+    ]).then((lists) => {
+      const seen = new Set<string>();
+      const out: AlbumItem[] = [];
+      for (const a of lists.flat()) {
+        if (seen.has(a.id) || !a.coverUrl) continue;
+        seen.add(a.id);
+        out.push(a);
+      }
+      if (!out.length) chileAlbumCache = null;
+      return out.slice(0, 12);
+    });
+  }
+  return chileAlbumCache;
+}
+
 export default function HotPromo({
   variant = "home",
   className = "",
@@ -150,7 +178,7 @@ export default function HotPromo({
     let alive = true;
     // Todo de una vez: si la fila de álbumes llegara después, empujaría el
     // contenido de abajo con el bloque ya a la vista (salto visible / CLS).
-    Promise.all([loadVideos(), isHome ? loadAlbums() : Promise.resolve([] as AlbumItem[])]).then(([v, a]) => {
+    Promise.all([loadVideos(), isHome ? loadAlbums() : loadChileanAlbums()]).then(([v, a]) => {
       if (!alive) return;
       setAlbums(a);
       setVideos(v);
@@ -163,22 +191,33 @@ export default function HotPromo({
   if (hidden) return null;
   if (!videos || videos.length === 0) return <div ref={sentinel} aria-hidden className={className} />;
 
-  /* ── Listado: corte igual a "También te puede interesar" ── */
+  /* ── Listado: corte igual a "También te puede interesar". Fotos primero
+       (tarjetas verticales como los perfiles: llaman más la atención aquí),
+       priorizando chilenas; los videos van debajo. ── */
   if (!isHome) {
     return (
-      <section aria-label="Videos y fotos de UZEED Hot" className={`col-span-full ${className}`}>
+      <section aria-label="Fotos y videos de UZEED Hot" className={`col-span-full ${className}`}>
         <div className="mt-4 flex items-baseline justify-between gap-3 border-t border-white/10 pt-5">
           <h2 className="flex items-center gap-2 text-base font-bold text-white/80">
-            Videos y fotos <HotChip />
+            Fotos y videos <HotChip />
           </h2>
-          <Link href="/videos" className="shrink-0 text-sm text-fuchsia-400 hover:text-fuchsia-300">
-            Ver todos
+          <Link href="/fotos/categoria/chilenas" className="shrink-0 text-sm text-fuchsia-400 hover:text-fuchsia-300">
+            Ver todas
           </Link>
         </div>
-        {/* Alineada con los perfiles del listado (sin salir del margen). */}
+        {albums.length > 0 && (
+          /* Alineada con los perfiles del listado (sin salir del margen). */
+          <RowScroller className="mt-3 snap-x snap-mandatory gap-3 pb-1">
+            {albums.map((a) => (
+              <div key={a.id} className="w-[44vw] max-w-[220px] shrink-0 snap-start sm:w-[28vw] md:w-[200px]">
+                <AlbumTile a={a} />
+              </div>
+            ))}
+          </RowScroller>
+        )}
         <RowScroller className="mt-3 snap-x snap-mandatory gap-3 pb-1">
           {videos.map((v) => (
-            <div key={v.id} className="w-[70vw] max-w-[300px] shrink-0 snap-start sm:w-[42vw] md:w-[280px]">
+            <div key={v.id} className="w-[62vw] max-w-[280px] shrink-0 snap-start sm:w-[40vw] md:w-[260px]">
               <VideoTile v={v} />
             </div>
           ))}
