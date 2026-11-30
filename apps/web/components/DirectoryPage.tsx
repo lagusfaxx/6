@@ -888,7 +888,7 @@ export default function DirectoryPage({
                 {/* UZEED Hot: una vez, tras el perfil 12. No en listados de
                     hombres (Hot es contenido hetero). */}
                 {entityType === "professional" && i === HOT_PROMO_AFTER && i < displayed.length - 1 && genderFilter !== "MALE" && (
-                  <HotPromo className="col-span-full my-2" />
+                  <HotPromo variant="listing" />
                 )}
               </Fragment>
             ))}

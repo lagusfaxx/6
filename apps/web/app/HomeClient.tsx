@@ -529,7 +529,7 @@ export default function HomeClient() {
 
         {/* ═══ UZEED HOT — videos y fotos. Sólo en el navegador y al acercarse:
              no cambia el HTML que indexa Google ni la carga inicial. ═══ */}
-        <HotPromo withAlbums className="mb-8" />
+        <HotPromo variant="home" className="mb-8" />
 
         {/* ═══ CTA PUBLÍCATE ═══ */}
         {!isAuthed && (
