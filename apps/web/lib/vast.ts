@@ -110,6 +110,10 @@ export function ping(urls: string[] | undefined) {
   }
 }
 
+/* VAST tag de la zona In-Stream tal como lo entrega el panel de ExoClick:
+   https://s.magsrv.com/v1/vast.php?idz=ZONA (ojo: el parámetro es "idz"). */
+const VAST_HOST = process.env.NEXT_PUBLIC_EXO_VAST_HOST || "s.magsrv.com";
+
 export function vastTagUrl(zoneId: string): string {
-  return `https://s.magsrv.com/v1/vast.php?idzone=${encodeURIComponent(zoneId)}`;
+  return `https://${VAST_HOST}/v1/vast.php?idz=${encodeURIComponent(zoneId)}`;
 }

@@ -5,15 +5,22 @@ import useAdZone from "./useAdZone";
 import { useDiscreet } from "../DiscreetProvider";
 
 /**
- * Popunder de ExoClick para la sección Hot: uno cada 2 clics en videos o
+ * Popunder de ExoClick para la sección Hot: uno cada 2 toques en videos o
  * fotos (elementos marcados con `data-pop`).
  *
- * El script de ExoClick se configura con `ad_trigger_method = 2` y una clase
- * propia: sólo dispara cuando el clic cae en un elemento con esa clase. Aquí
- * se cuentan los clics (en la sesión del navegador) y, en el 2.º, 4.º…, se le
- * pone la clase al elemento justo antes de que el clic llegue a ExoClick
- * (fase de captura) y se quita después. Es siempre un clic real de la
- * persona: nada se simula.
+ * Se usa el código "Remote Script" de la zona (variables ad_* +
+ * a.pemsrv.com/popunder1000.js) con disparo por clase (ad_trigger_method = 2,
+ * clase "uz-pop-go", igual que en el panel de ExoClick).
+ *
+ * ExoClick revisa la clase al PRESIONAR (mousedown en computador, touchend en
+ * teléfono), antes del clic. Por eso la clase se pone en `pointerdown`, que
+ * ocurre antes que ambos, sólo si ese toque es el 2.º, 4.º…; el conteo se
+ * confirma con el clic (un deslizamiento sin clic no cuenta) y la clase se
+ * quita apenas termina. Siempre es un toque real de la persona.
+ *
+ * El tope de ExoClick queda encendido pero holgado: sin tope, su código abre
+ * un solo popunder por carga de página, y como Hot navega sin recargar sería
+ * uno por visita.
  *
  * No corre en modo discreto (abre pestañas) ni para profesionales con sesión.
  */
@@ -21,26 +28,28 @@ import { useDiscreet } from "../DiscreetProvider";
 const TRIGGER_CLASS = "uz-pop-go";
 const EVERY = 2;
 const COUNT_KEY = "uz:popClicks";
-const SCRIPT_SRC = process.env.NEXT_PUBLIC_EXO_POPUNDER_SRC || "https://a.magsrv.com/popunder1000.js";
+const SCRIPT_SRC = process.env.NEXT_PUBLIC_EXO_POPUNDER_SRC || "https://a.pemsrv.com/popunder1000.js";
+/** Tope de seguridad de ExoClick: como máximo 4 por hora y persona. */
+const CAP_COUNT = 4;
+const CAP_PERIOD_MIN = 60;
 
-let scriptZone: string | null = null;
+let scriptLoaded = false;
 
 function loadScript(zoneId: string) {
-  if (scriptZone || typeof document === "undefined") return;
-  scriptZone = zoneId;
-  const w = window as unknown as Record<string, unknown>;
-  Object.assign(w, {
+  if (scriptLoaded || typeof document === "undefined") return;
+  scriptLoaded = true;
+  Object.assign(window as unknown as Record<string, unknown>, {
     ad_idzone: zoneId,
     ad_popup_fallback: false,
     ad_popup_force: false,
     ad_chrome_enabled: true,
     ad_new_tab: false,
-    // El tope lo pone UZEED (1 cada 2 clics): el de ExoClick queda holgado.
-    ad_frequency_period: 5,
-    ad_frequency_count: 50,
+    ad_frequency_period: CAP_PERIOD_MIN,
+    ad_frequency_count: CAP_COUNT,
     ad_trigger_method: 2,
     ad_trigger_class: TRIGGER_CLASS,
     ad_trigger_delay: 0,
+    ad_capping_enabled: true,
   });
   const s = document.createElement("script");
   s.async = true;
@@ -49,13 +58,19 @@ function loadScript(zoneId: string) {
   document.body.appendChild(s);
 }
 
-function bumpCount(): number {
+function readCount(): number {
   try {
-    const n = Number(sessionStorage.getItem(COUNT_KEY) || "0") + 1;
-    sessionStorage.setItem(COUNT_KEY, String(n));
-    return n;
+    return Number(sessionStorage.getItem(COUNT_KEY) || "0");
   } catch {
     return 0;
+  }
+}
+
+function writeCount(n: number) {
+  try {
+    sessionStorage.setItem(COUNT_KEY, String(n));
+  } catch {
+    /* sin almacenamiento: se cuenta igual en memoria del toque */
   }
 }
 
@@ -65,21 +80,44 @@ export default function HotPopunder() {
 
   useEffect(() => {
     if (!zoneId || discreet) return;
-    loadScript(zoneId);
 
-    const onClick = (e: MouseEvent) => {
-      const target = e.target as Element | null;
-      const el = target?.closest?.("[data-pop]");
-      if (!el) return;
-      const n = bumpCount();
-      if (!n || n % EVERY !== 0) return;
-      const marked = [el, target].filter((x): x is Element => Boolean(x));
-      marked.forEach((m) => m.classList.add(TRIGGER_CLASS));
-      // Se quita cuando el clic terminó de recorrer la página.
-      setTimeout(() => marked.forEach((m) => m.classList.remove(TRIGGER_CLASS)), 0);
+    let pending: { el: Element; marked: boolean; timer: number } | null = null;
+    const clear = () => {
+      if (!pending) return;
+      window.clearTimeout(pending.timer);
+      if (pending.marked) pending.el.classList.remove(TRIGGER_CLASS);
+      pending = null;
     };
-    document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+
+    // Antes que ExoClick: se registran en window, fase de captura, y antes de
+    // cargar su script (los oyentes corren en orden de registro).
+    const onPointerDown = (e: PointerEvent) => {
+      clear();
+      const el = (e.target as Element | null)?.closest?.("[data-pop]");
+      if (!el) return;
+      const marked = (readCount() + 1) % EVERY === 0;
+      if (marked) el.classList.add(TRIGGER_CLASS);
+      // Si el toque no termina en clic (deslizó la pantalla), se descarta.
+      pending = { el, marked, timer: window.setTimeout(clear, 1500) };
+    };
+    const onClick = (e: MouseEvent) => {
+      if (!pending || !pending.el.contains(e.target as Node)) return;
+      writeCount(readCount() + 1);
+      // Se quita cuando el clic terminó de recorrer la página.
+      const done = pending;
+      pending = null;
+      window.clearTimeout(done.timer);
+      window.setTimeout(() => done.marked && done.el.classList.remove(TRIGGER_CLASS), 0);
+    };
+
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("click", onClick, true);
+    loadScript(zoneId);
+    return () => {
+      clear();
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("click", onClick, true);
+    };
   }, [zoneId, discreet]);
 
   return null;
