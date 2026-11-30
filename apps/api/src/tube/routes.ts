@@ -13,7 +13,8 @@ import { requireAdmin } from "../auth/middleware";
 import { asyncHandler } from "../lib/asyncHandler";
 import { looksLikePlainVideo, safeUploadFilename } from "../lib/uploadFilename";
 import { TUBE_CATEGORIES, findCategory } from "./categories";
-import { getAlbum, getPhoto, listAlbums } from "./albums";
+import { featuredAlbums, getAlbum, getPhoto, listAlbums } from "./albums";
+import { upstreamPauseStatus } from "./upstreamGuard";
 import { getExternalById, isAllowedTitle, isExternalId, isSpanishTitle, searchExternal, type TubeItem, type TubeSort } from "./providers";
 import {
   TUBE_VIDEO_FOLDER,
@@ -281,7 +282,7 @@ tubeRouter.get(
 
     if (!isExternalId(id)) return res.status(404).json({ error: "NOT_FOUND" });
     const video = await getExternalById(id);
-    if (!video || !isAllowedTitle(video.title)) return res.status(404).json({ error: "NOT_FOUND" });
+    if (!video || !isAllowedTitle(video.title, [...video.tags, ...video.categories])) return res.status(404).json({ error: "NOT_FOUND" });
 
     const [localRelated, externalRelated] = await Promise.all([
       prisma.tubeVideo
@@ -464,6 +465,17 @@ tubeRouter.get(
     });
     res.setHeader("Cache-Control", "public, max-age=600, stale-while-revalidate=1200");
     res.json({ albums, page, hasMore: albums.length >= 30 });
+  }),
+);
+
+/** Álbumes destacados con portada en alta (promoción de Hot). set=home|listing */
+tubeRouter.get(
+  "/tube/albums/featured",
+  asyncHandler(async (req, res) => {
+    const set = req.query.set === "listing" ? "listing" : "home";
+    const albums = await featuredAlbums(set, findCategory);
+    res.setHeader("Cache-Control", "public, max-age=900, stale-while-revalidate=1800");
+    res.json({ albums });
   }),
 );
 
@@ -803,6 +815,48 @@ tubeRouter.patch(
     if (!UUID_RE.test(id)) return res.status(404).json({ error: "NOT_FOUND" });
     const updated = await prisma.tubeVideo.update({ where: { id }, data: { status: status as any }, select: { id: true, status: true } });
     res.json({ video: updated });
+  }),
+);
+
+/**
+ * Diagnóstico de proveedores (sólo admin): qué responde cada uno desde ESTE
+ * servidor. Sirve para saber si Pornhub bloquea al servidor (ubicación, IP,
+ * desafío de Cloudflare) cuando los álbumes salen vacíos o los videos caen
+ * al respaldo. Abrir https://api.uzeed.cl/admin/tube/health con sesión de admin.
+ */
+tubeRouter.get(
+  "/admin/tube/health",
+  requireAdmin,
+  asyncHandler(async (_req, res) => {
+    const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
+    const probe = async (name: string, url: string, headers: Record<string, string> = {}) => {
+      const t = Date.now();
+      try {
+        const r = await fetch(url, { headers: { "User-Agent": UA, ...headers }, signal: AbortSignal.timeout(10_000), redirect: "manual" });
+        const body = (await r.text()).replace(/\s+/g, " ");
+        const title = /<title>([^<]{0,120})/i.exec(body)?.[1] || null;
+        return {
+          name,
+          status: r.status,
+          ms: Date.now() - t,
+          location: r.headers.get("location"),
+          server: r.headers.get("server"),
+          cfRay: r.headers.get("cf-ray"),
+          title,
+          bytes: body.length,
+          sample: body.slice(0, 220),
+        };
+      } catch (err) {
+        return { name, status: 0, ms: Date.now() - t, error: (err as Error).message };
+      }
+    };
+    const results = await Promise.all([
+      probe("pornhub_api_search", "https://www.pornhub.com/webmasters/search?search=latina&page=1"),
+      probe("pornhub_albums_html", "https://es.pornhub.com/albums/female-straight?o=mv", { "Accept-Language": "es-CL,es;q=0.9", Accept: "text/html" }),
+      probe("eporner_api", "https://www.eporner.com/api/v2/video/search/?query=latina&per_page=1&format=json"),
+      probe("ip_del_servidor", "https://ipinfo.io/json"),
+    ]);
+    res.json({ at: new Date().toISOString(), pausados: upstreamPauseStatus(), results });
   }),
 );
 

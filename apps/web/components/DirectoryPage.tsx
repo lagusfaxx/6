@@ -370,6 +370,32 @@ export default function DirectoryPage({
     lockedGender || searchParams.get("gender") || defaultGender || "",
   );
   const [showFilters, setShowFilters] = useState(false);
+
+  /* Teléfono: al bajar se oculta la fila de Buscar + género + chips (ocupaba
+     ~1/4 de la pantalla) y vuelve al subir. Se oculta con opacidad, sin
+     cambiar alturas: achicar la cabecera fija movería todo el listado hacia
+     arriba y Google lo contaría como salto de página (CLS). */
+  const [compactBar, setCompactBar] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        if (y < 120) setCompactBar(false);
+        else if (y > lastY + 8) setCompactBar(true);
+        else if (y < lastY - 8) setCompactBar(false);
+        lastY = y;
+        ticking = false;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  const hideSecondRow = compactBar && !showFilters && !searchFocused;
   const [search, setSearch] = useState(searchParams.get("q") || "");
   /* Query que pide el server-side search. Se captura UNA VEZ desde la URL
      para no refetchear mientras el usuario tipea dentro de la página. */
@@ -594,9 +620,10 @@ export default function DirectoryPage({
   return (
     <div className="-mx-4 -mt-4 min-h-screen text-white">
       {/* ── Sticky header ── */}
-      <div className="sticky top-[60px] md:top-[72px] z-20 bg-[#0d0e1a]/95 backdrop-blur-xl border-b border-white/[0.06]">
+      <div className="pointer-events-none sticky top-[60px] md:top-[72px] z-20">
         {/* El botón de volver va aquí dentro, en el flujo: flotando encima se
             apoyaba justo sobre esta fila y tapaba el título. */}
+        <div className={`pointer-events-auto bg-[#0d0e1a]/95 backdrop-blur-xl transition-[border-color] ${hideSecondRow ? "border-b border-white/[0.06] sm:border-b-0" : ""}`}>
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
           <BackButton inline />
           {/* Title + count */}
@@ -678,14 +705,25 @@ export default function DirectoryPage({
           </button>
         </div>
 
+        </div>
+
         {/* ── Género: el filtro que más se usa, así que va siempre a la vista y
-             en grande, no escondido dentro del panel de filtros ── */}
+             en grande, no escondido dentro del panel de filtros. En el teléfono
+             se desvanece al bajar (ver compactBar). ── */}
+        <div
+          aria-hidden={hideSecondRow || undefined}
+          className={`border-b border-white/[0.06] bg-[#0d0e1a]/95 backdrop-blur-xl transition-opacity duration-200 sm:pointer-events-auto sm:opacity-100 ${
+            hideSecondRow ? "pointer-events-none opacity-0" : "pointer-events-auto opacity-100"
+          }`}
+        >
         <div className="max-w-7xl mx-auto px-4 pb-3 space-y-2 sm:flex sm:items-center sm:gap-2 sm:space-y-0">
           <div className="relative flex w-full items-center sm:hidden">
             <Search className="absolute left-3 h-4 w-4 text-white/30" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
               placeholder="Buscar…"
               className="h-9 w-full rounded-xl border border-white/10 bg-white/5 pl-9 pr-3 text-sm text-white placeholder-white/30 focus:border-fuchsia-500/50 focus:outline-none"
             />
@@ -745,8 +783,11 @@ export default function DirectoryPage({
           </div>
         </div>
 
+        </div>
+
         {/* ── Filter panel ── */}
         {showFilters && (
+          <div className="pointer-events-auto bg-[#0d0e1a]/95 backdrop-blur-xl border-b border-white/[0.06]">
           <div className="border-t border-white/5 px-4 py-4 max-w-7xl mx-auto space-y-4">
             {/* Profile tags */}
             <div>
@@ -801,6 +842,7 @@ export default function DirectoryPage({
                 <X className="h-3.5 w-3.5" /> Limpiar filtros
               </button>
             )}
+          </div>
           </div>
         )}
       </div>

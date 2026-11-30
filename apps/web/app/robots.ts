@@ -4,7 +4,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: "/",
+      allow: ["/", "/fotos/categoria/"],
       disallow: [
         "/admin",
         "/dashboard",
@@ -27,6 +27,9 @@ export default function robots(): MetadataRoute.Robots {
         "/perfil",
         "/live/studio",
         "/videos/subir",
+        // Álbumes sueltos fuera del rastreo (cada uno pedía la página a
+        // Pornhub); /fotos y /fotos/categoria/* siguen permitidas (allow).
+        "/fotos/*/",
         "/videos/mis-videos",
         "/*?sort=*",
       ],

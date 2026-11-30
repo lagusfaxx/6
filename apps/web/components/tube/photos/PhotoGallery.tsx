@@ -25,8 +25,14 @@ function loadFull(id: string): Promise<string | null> {
   return p;
 }
 
-function preload(id: string | undefined) {
-  if (!id) return;
+function preload(photo: AlbumPhoto | undefined) {
+  if (!photo) return;
+  if (photo.fullUrl) {
+    const img = new Image();
+    img.src = photo.fullUrl;
+    return;
+  }
+  const id = photo.id;
   void loadFull(id).then((url) => {
     if (url) {
       const img = new Image();
@@ -52,13 +58,14 @@ export default function PhotoGallery({ photos, title }: { photos: AlbumPhoto[]; 
     let alive = true;
     setLoading(true);
     setSrc(photo.thumbUrl);
-    loadFull(photo.id).then((url) => {
+    // Eporner entrega la foto completa directo; Pornhub hay que pedirla.
+    (photo.fullUrl ? Promise.resolve(photo.fullUrl) : loadFull(photo.id)).then((url) => {
       if (!alive) return;
       if (url) setSrc(url);
       setLoading(false);
     });
-    preload(photos[(open + 1) % photos.length]?.id);
-    preload(photos[(open - 1 + photos.length) % photos.length]?.id);
+    preload(photos[(open + 1) % photos.length]);
+    preload(photos[(open - 1 + photos.length) % photos.length]);
     return () => {
       alive = false;
     };

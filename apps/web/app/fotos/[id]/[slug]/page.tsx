@@ -29,6 +29,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${a.title} – ${a.photos.length} fotos`,
     description: description(a),
     alternates: { canonical: path },
+    /* Fuera de Google: cada visita de un buscador a un álbum pedía la página
+       a Pornhub (así se llegó al bloqueo 403). Las categorías de fotos sí se
+       indexan. */
+    robots: { index: false, follow: true },
     openGraph: { type: "website", url: path, title: a.title, description: description(a), images: a.photos[0] ? [{ url: a.photos[0].thumbUrl, alt: a.title }] : undefined },
     other: { rating: "adult" },
   };

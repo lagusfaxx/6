@@ -527,9 +527,6 @@ export default function HomeClient() {
         {/* ═══ DESTACADAS — perfiles con la Destacada vigente, en chico ═══ */}
         {spotlight.length > 0 && <DestacadasGrid profiles={spotlight} title="Destacadas" mini />}
 
-        {/* ═══ UZEED HOT — videos y fotos. Sólo en el navegador y al acercarse:
-             no cambia el HTML que indexa Google ni la carga inicial. ═══ */}
-        <HotPromo variant="home" className="mb-8" />
 
         {/* ═══ CTA PUBLÍCATE ═══ */}
         {!isAuthed && (
@@ -550,6 +547,12 @@ export default function HomeClient() {
         )}
 
         <div className="mb-6 h-px bg-white/[0.06]" />
+
+        {/* ═══ UZEED HOT — videos y fotos. Va tras "Publícate" (no pegado al
+             anuncio de arriba, que lo hacía parecer parte de la publicidad).
+             Sólo en el navegador y al acercarse: no cambia el HTML que indexa
+             Google ni la carga inicial. ═══ */}
+        <HotPromo variant="home" className="mb-8" />
 
         {/* ═══ FEED — filtros + destacadas + grid infinito ═══ */}
         <HomeFeed goldProfiles={goldProfiles.map((p) => p.card)} />
