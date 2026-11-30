@@ -301,11 +301,6 @@ const EN_WORDS = new Set(
     "ass tits stepmom stepsister stepbrother wife girlfriend cum huge horny teen babe slut takes gives first time").split(" "),
 );
 
-/* Fuera del listado lo que se presenta como filtrado, robado o grabado a
-   escondidas: aunque el proveedor lo publique, en UZEED no se muestra nada
-   que sugiera contenido sin consentimiento. */
-const BLOCKED_TITLE = /\b(filtrad[oa]s?|se filtr[aó]|filtraci[oó]n|leak(ed|s)?|hidden ?cam|c[aá]mara oculta|esp[ií]a(ndo|da)?|spy ?cam|voyeur|upskirt|dormid[oa]|drunk|borrach[oa])\b/i;
-
 /* Única línea que no se cruza: títulos o etiquetas que dicen de forma
    explícita que hay menores (los propios sitios lo prohíben, así que en la
    práctica no quita nada del catálogo normal). Los juegos de rol entre
@@ -315,7 +310,7 @@ const BLOCKED_MINOR = /\b(menor(es)? de edad|underage|under ?18|jail ?bait|prete
 
 export function isAllowedTitle(title: string, tags: string[] = []): boolean {
   const text = `${title} ${tags.join(" ")}`;
-  return !BLOCKED_TITLE.test(text) && !BLOCKED_MINOR.test(text);
+  return !BLOCKED_MINOR.test(text);
 }
 
 export function isSpanishTitle(title: string): boolean {
