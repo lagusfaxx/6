@@ -11,6 +11,24 @@ const VIEW_AFTER_SEC = 5;
 
 type Phase = "poster" | "ad" | "content";
 
+/* Videos de proveedores externos (Pornhub) traen su propio anuncio: el
+   nuestro va sólo en los primeros 3 que la persona abre en la sesión; desde
+   el 4.º queda sólo el del proveedor, para no hacer saltar dos anuncios en
+   cada video. En los videos subidos a UZEED el nuestro es el único y va
+   siempre. */
+const EXTERNAL_AD_FIRST = 3;
+const EXTERNAL_COUNT_KEY = "uz:extPlays";
+
+function nextExternalPlayShowsAd(): boolean {
+  try {
+    const n = Number(sessionStorage.getItem(EXTERNAL_COUNT_KEY) || "0") + 1;
+    sessionStorage.setItem(EXTERNAL_COUNT_KEY, String(n));
+    return n <= EXTERNAL_AD_FIRST;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * Reproductor de UZEED Hot. Flujo: portada con ▶ → anuncio previo de
  * ExoClick (si corresponde; se salta a los 3 s) → video. El toque en ▶ es el
@@ -60,7 +78,10 @@ export default function VideoPlayer({
     return () => el.removeEventListener("timeupdate", onTime);
   }, [videoId, videoUrl, phase]);
 
-  const start = () => setPhase(zoneId ? "ad" : "content");
+  const start = () => {
+    const showAd = Boolean(zoneId) && (videoUrl ? true : nextExternalPlayShowsAd());
+    setPhase(showAd ? "ad" : "content");
+  };
   const posterSrc = resolveMediaUrl(poster);
   const embedSrc = embedUrl ? `${embedUrl}${embedUrl.includes("?") ? "&" : "?"}autoplay=1` : null;
 
