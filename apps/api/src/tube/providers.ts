@@ -306,8 +306,33 @@ const EN_WORDS = new Set(
    que sugiera contenido sin consentimiento. */
 const BLOCKED_TITLE = /\b(filtrad[oa]s?|se filtr[aó]|filtraci[oó]n|leak(ed|s)?|hidden ?cam|c[aá]mara oculta|esp[ií]a(ndo|da)?|spy ?cam|voyeur|upskirt|dormid[oa]|drunk|borrach[oa])\b/i;
 
-export function isAllowedTitle(title: string): boolean {
-  return !BLOCKED_TITLE.test(title);
+/* Nada que sugiera menores de edad, aunque el proveedor diga que son
+   actrices adultas: no se muestra en ninguna parte de UZEED. Tampoco
+   incesto/familia ni violencia sin consentimiento. Se revisa título y
+   etiquetas (en castellano e inglés). Ante la duda, fuera. */
+const BLOCKED_MINOR_OR_ABUSE = new RegExp(
+  "\\b(" +
+    [
+      // menores / apariencia infantil
+      "ni[ñn]as?", "ni[ñn]itas?", "nenas?", "nenitas?", "menor(es)?", "menor de edad", "colegialas?", "escolar(es)?",
+      "uniforme escolar", "secundaria", "liceo", "inocencia", "inocentes?", "infantil", "chiquitas?", "peque[ñn]itas?",
+      "school ?girls?", "school ?uniform", "high ?school", "underage", "under ?18", "jail ?bait", "lolit?as?", "loli",
+      "little girls?", "young girls?", "tiny girls?", "kids?", "child(ren)?", "minors?", "preteens?", "barely legal",
+      "first period", "virgin girl",
+      // incesto / familia
+      "nietas?", "nietitas?", "abuelos?", "hijas?", "hijitas?", "hijastras?", "sobrinas?", "papito y su", "incesto",
+      "incest", "daughters?", "step ?daughters?", "granddaughters?", "grandpa", "niece",
+      // sin consentimiento / violencia
+      "violad[ao]s?", "violaci[oó]n", "forzad[ao]s?", "a la fuerza", "abusad[ao]s?", "se aprovecha", "drogad[ao]s?",
+      "rape[ds]?", "forced", "non ?consensual", "abused?", "drugged", "unconscious", "passed out",
+    ].join("|") +
+    ")\\b",
+  "i",
+);
+
+export function isAllowedTitle(title: string, tags: string[] = []): boolean {
+  const text = `${title} ${tags.join(" ")}`;
+  return !BLOCKED_TITLE.test(text) && !BLOCKED_MINOR_OR_ABUSE.test(text);
 }
 
 export function isSpanishTitle(title: string): boolean {
@@ -337,7 +362,7 @@ async function searchProvider(provider: TubeProvider, params: SearchParams): Pro
   const key = (p: number) =>
     `s:${provider.name}:${params.q || ""}:${params.bias || ""}:${params.category?.slug || ""}:${params.sort}:${p}`;
   if (preferredLanguage() === "any") {
-    return (await cached(key(params.page), () => provider.search(params))).filter((v) => isAllowedTitle(v.title));
+    return (await cached(key(params.page), () => provider.search(params))).filter((v) => isAllowedTitle(v.title, v.tags));
   }
   const first = (params.page - 1) * UPSTREAM_PAGES_PER_PAGE + 1;
   const pages = Array.from({ length: UPSTREAM_PAGES_PER_PAGE }, (_, i) => first + i);
@@ -349,7 +374,7 @@ async function searchProvider(provider: TubeProvider, params: SearchParams): Pro
   for (const r of results) {
     if (r.status !== "fulfilled") continue;
     for (const item of r.value) {
-      if (seen.has(item.id) || !isAllowedTitle(item.title)) continue;
+      if (seen.has(item.id) || !isAllowedTitle(item.title, item.tags)) continue;
       seen.add(item.id);
       all.push(item);
     }

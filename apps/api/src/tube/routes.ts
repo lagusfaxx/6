@@ -282,7 +282,7 @@ tubeRouter.get(
 
     if (!isExternalId(id)) return res.status(404).json({ error: "NOT_FOUND" });
     const video = await getExternalById(id);
-    if (!video || !isAllowedTitle(video.title)) return res.status(404).json({ error: "NOT_FOUND" });
+    if (!video || !isAllowedTitle(video.title, [...video.tags, ...video.categories])) return res.status(404).json({ error: "NOT_FOUND" });
 
     const [localRelated, externalRelated] = await Promise.all([
       prisma.tubeVideo
