@@ -37,6 +37,14 @@ export default async function FotosListing({
   const albums = data?.albums || [];
   /* Sin álbumes (el proveedor no responde o no hay resultados): en vez de una
      página vacía se muestran videos populares de la misma categoría. */
+  /* Categorías con pocas galerías (ej. chilenas: hay muy pocas): se completa
+     con latinas para que la página no quede casi vacía. */
+  const filler =
+    albums.length > 0 && albums.length < 12 && page === 1 && category !== "latinas"
+      ? (await tubeServerFetch<ListResponse>(`/tube/albums?category=latinas&sort=${sort}&page=1`, 900))?.albums.filter(
+          (a) => !albums.some((x) => x.id === a.id),
+        ) ?? []
+      : [];
   const fallback =
     albums.length === 0 && page === 1
       ? await tubeServerFetch<TubeListResponse>(`/tube/videos?sort=populares${category ? `&category=${category}` : ""}`, 600)
@@ -71,7 +79,15 @@ export default async function FotosListing({
             recientes" según su robots.txt. */}
       </header>
       {albums.length > 0 ? (
-        <AlbumGrid albums={albums} />
+        <>
+          <AlbumGrid albums={albums} />
+          {filler.length > 0 && (
+            <section className="mt-8">
+              <h2 className="mb-3 text-lg font-bold">Más fotos de latinas</h2>
+              <AlbumGrid albums={filler.slice(0, 24)} />
+            </section>
+          )}
+        </>
       ) : fallback?.videos?.length ? (
         <>
           <p className="mb-4 rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-sm text-white/60">
