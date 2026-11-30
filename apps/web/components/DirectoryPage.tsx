@@ -16,6 +16,11 @@ import FlashBadge from "./FlashBadge";
 import VerifiedBand from "./VerifiedBand";
 import UserLevelBadge from "./UserLevelBadge";
 import AdSlot from "./ads/AdSlot";
+
+/* UZEED Hot: se carga sólo en el navegador y al acercarse (ver HotPromo). */
+const HotPromo = dynamic(() => import("./tube/HotPromo"), { ssr: false });
+/** Tras qué perfil va la promoción de Hot (una sola vez por listado). */
+const HOT_PROMO_AFTER = 11;
 import type { MapMarker } from "./MapboxMap";
 import type { TagFilter } from "../lib/escortSearchLandings";
 function listingAdAfter(index: number) {
@@ -879,6 +884,11 @@ export default function DirectoryPage({
                     Arriba quedan las Destacadas y Subir al top, que pagan. */}
                 {entityType === "professional" && listingAdAfter(i) && i < displayed.length - 1 && (
                   <AdSlot slot="listing" width={300} height={250} fluid className="col-span-full my-2" />
+                )}
+                {/* UZEED Hot: una vez, tras el perfil 12. No en listados de
+                    hombres (Hot es contenido hetero). */}
+                {entityType === "professional" && i === HOT_PROMO_AFTER && i < displayed.length - 1 && genderFilter !== "MALE" && (
+                  <HotPromo className="col-span-full my-2" />
                 )}
               </Fragment>
             ))}
