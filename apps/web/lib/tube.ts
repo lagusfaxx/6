@@ -202,7 +202,14 @@ export type AlbumItem = {
   verified: boolean;
 };
 
-export type AlbumPhoto = { id: string; thumbUrl: string; views: number | null; rating: number | null };
+export type AlbumPhoto = {
+  id: string;
+  thumbUrl: string;
+  views: number | null;
+  rating: number | null;
+  /** Foto completa cuando el proveedor la entrega directo (Eporner). */
+  fullUrl?: string;
+};
 
 export type AlbumDetail = {
   id: string;

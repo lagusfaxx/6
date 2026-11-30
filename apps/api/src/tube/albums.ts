@@ -36,7 +36,14 @@ export type AlbumItem = {
   verified: boolean;
 };
 
-export type AlbumPhoto = { id: string; thumbUrl: string; views: number | null; rating: number | null };
+export type AlbumPhoto = {
+  id: string;
+  thumbUrl: string;
+  views: number | null;
+  rating: number | null;
+  /** Foto en tamaño completo cuando el proveedor la da sin otra petición (Eporner). */
+  fullUrl?: string;
+};
 
 export type AlbumDetail = {
   id: string;
@@ -78,18 +85,18 @@ function release() {
   waiters.shift()?.();
 }
 
-async function fetchHtml(path: string): Promise<string> {
-  assertNotPaused("pornhub");
+async function fetchHtml(path: string, base = BASE, key = "pornhub"): Promise<string> {
+  assertNotPaused(key);
   await acquire();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(`${BASE}${path}`, {
+    const res = await fetch(`${base}${path}`, {
       signal: controller.signal,
       headers: { "User-Agent": UA, "Accept-Language": "es-CL,es;q=0.9", Accept: "text/html" },
     });
     if (!res.ok) {
-      noteUpstreamStatus("pornhub", res.status);
+      noteUpstreamStatus(key, res.status);
       throw new Error(`UPSTREAM_${res.status}`);
     }
     return await res.text();
@@ -243,13 +250,9 @@ export function parsePhoto(html: string, id: string): PhotoDetail | null {
 
 const ORDER: Record<AlbumSort, string> = { recientes: "mr", populares: "mv", "mejor-valorados": "tr" };
 
-export async function listAlbums(params: {
-  q?: string;
-  category?: TubeCategory | null;
-  sort: AlbumSort;
-  page: number;
-}): Promise<AlbumItem[]> {
-  if (!albumsEnabled()) return [];
+type ListParams = { q?: string; category?: TubeCategory | null; sort: AlbumSort; page: number };
+
+async function phListAlbums(params: ListParams): Promise<AlbumItem[]> {
   const sp = new URLSearchParams();
   let path = "/albums/female-straight";
   const search = params.q || params.category?.ep || "";
@@ -271,8 +274,8 @@ export async function listAlbums(params: {
   }
 }
 
-export async function getAlbum(id: string): Promise<AlbumDetail | null> {
-  if (!albumsEnabled() || !/^\d{1,12}$/.test(id)) return null;
+async function phGetAlbum(id: string): Promise<AlbumDetail | null> {
+  if (!/^\d{1,12}$/.test(id)) return null;
   try {
     return await cached(`a:${id}`, ALBUM_TTL, async () => parseAlbum(await fetchHtml(`/album/${id}`), id));
   } catch (err) {
@@ -280,6 +283,172 @@ export async function getAlbum(id: string): Promise<AlbumDetail | null> {
     if ((err as Error).message !== "UPSTREAM_PAUSED") console.warn("[tube/albums] album failed:", id, (err as Error).message);
     return null;
   }
+}
+
+// ── Eporner (galerías de fotos) ─────────────────────────────────────────────
+/*
+ * Sin API de fotos: se leen sus páginas públicas respetando su robots.txt
+ * (permite /pics/, /pics-cat/{cat}/ y su paginación, /search-photos/{q}/ y
+ * /gallery/; NO permite most-viewed ni top-rated, así que se ordena por más
+ * recientes). Una galería trae todas sus fotos en una sola página y la
+ * versión completa sale de la miniatura sin otra petición. Sus imágenes se
+ * pueden mostrar desde otros sitios.
+ */
+
+const EP_BASE = "https://www.eporner.com";
+const EP_IMG = /^https:\/\/static-[a-z0-9-]+\.eporner\.com\//i;
+export const EP_PREFIX = "ep-";
+
+/* Nuestras categorías → categorías de fotos de Eporner (o búsqueda). */
+const EP_CATEGORY: Record<string, { cat?: string; q?: string }> = {
+  latinas: { cat: "latina" },
+  chilenas: { q: "chilena" },
+  amateur: { cat: "amateur" },
+  caseros: { cat: "homemade" },
+  "parejas-reales": { cat: "homemade" },
+  jovenes: { cat: "teens" },
+  maduras: { cat: "mature" },
+  milf: { cat: "milf" },
+  tetonas: { cat: "big-tits" },
+  culonas: { cat: "big-ass" },
+  rubias: { cat: "blonde" },
+  morenas: { cat: "brunette" },
+  pelirrojas: { cat: "redhead" },
+  lesbianas: { cat: "lesbians" },
+  trios: { cat: "threesome" },
+  anal: { cat: "anal" },
+  oral: { cat: "blowjob" },
+  masajes: { cat: "massage" },
+  masturbacion: { cat: "masturbation" },
+  squirt: { cat: "squirt" },
+  pov: { cat: "pov-porn" },
+  webcam: { cat: "webcam" },
+  trans: { cat: "shemale" },
+  hardcore: { cat: "hardcore" },
+  romantico: { cat: "for-women" },
+  lenceria: { cat: "lingerie" },
+  japonesas: { cat: "japanese" },
+  brasilenas: { cat: "latina" },
+};
+
+/* Fuera de las secciones que no son trans/gay (las galerías no traen
+   categorías, se mira el título). */
+const EP_NOT_STRAIGHT = /\b(shemale|she-male|tranny|trans|transgender|ts|ladyboy|gay|femboy|sissy|crossdress\w*)\b/i;
+
+function epImg(url: string | undefined): string | null {
+  if (!url) return null;
+  const u = decode(url);
+  return EP_IMG.test(u) ? u : null;
+}
+
+/** Miniatura "…_296x1000.jpg" → foto completa "….jpg". */
+function epFull(thumb: string): string {
+  return thumb.replace(/_\d+x\d+(\.[a-z]+)$/i, "$1");
+}
+
+export function parseEpornerList(html: string, allowTrans: boolean): AlbumItem[] {
+  const re = /<div class="mbphoto2"[^>]*>\s*<div class="mbphoto2_galleryico">(\d+)<\/div>\s*<a href="\/gallery\/([A-Za-z0-9]+)\/[^"]*"[^>]*>\s*<img[^>]*src="([^"]+)"[^>]*>\s*<div class="mbtitphoto2">([^<]*)</g;
+  const out: AlbumItem[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) {
+    const title = decode(m[4]) || "Galería";
+    const cover = epImg(m[3]);
+    if (!cover || !isAllowedTitle(title)) continue;
+    if (!allowTrans && EP_NOT_STRAIGHT.test(title)) continue;
+    out.push({ id: `${EP_PREFIX}${m[2]}`, title, coverUrl: cover, photoCount: Number(m[1]) || 0, rating: null, verified: false });
+  }
+  return out;
+}
+
+export function parseEpornerGallery(html: string, galleryId: string): AlbumDetail | null {
+  const title = decode(/<h1[^>]*>([^<]*)/.exec(html)?.[1] || "") || "Galería de fotos";
+  const own = new RegExp(`href="\\/photo\\/([A-Za-z0-9]+)\\/[^"]*"[^>]*>\\s*<img[^>]*src="(https:\\/\\/static-[^"]*\\/${galleryId}\\/[^"]+)"`, "g");
+  const photos: AlbumPhoto[] = [];
+  const seen = new Set<string>();
+  let m: RegExpExecArray | null;
+  while ((m = own.exec(html))) {
+    const thumb = epImg(m[2]);
+    if (!thumb || seen.has(m[1])) continue;
+    seen.add(m[1]);
+    photos.push({ id: m[1], thumbUrl: thumb, fullUrl: epFull(thumb), views: null, rating: null });
+  }
+  if (!photos.length) return null;
+  const uploader = decode(/class="gallery-uploader"[^>]*>([^<]+)</.exec(html)?.[1] || "");
+  const views = toInt(/class="mbvie" title="([\d.,]+) Views"/.exec(html)?.[1]);
+  return {
+    id: `${EP_PREFIX}${galleryId}`,
+    title,
+    uploader: uploader ? { username: uploader, avatarUrl: null, verified: false } : null,
+    views,
+    rating: null,
+    votes: null,
+    tags: [],
+    photos,
+  };
+}
+
+async function epListAlbums(params: ListParams): Promise<AlbumItem[]> {
+  const map = params.category ? EP_CATEGORY[params.category.slug] : undefined;
+  const q = (params.q || map?.q || "").trim();
+  const cat = !params.q ? map?.cat : undefined;
+  let path: string;
+  if (q) {
+    // La búsqueda sólo admite la primera página (robots.txt).
+    if (params.page > 1) return [];
+    path = `/search-photos/${encodeURIComponent(q.toLowerCase().replace(/\s+/g, "-"))}/`;
+  } else if (cat) {
+    path = `/pics-cat/${cat}/${params.page > 1 ? `${params.page}/` : ""}`;
+  } else {
+    // "Todas": la portada general de Eporner mezcla mucho contenido asiático;
+    // para el público de UZEED se parte por latinas.
+    path = `/pics-cat/latina/${params.page > 1 ? `${params.page}/` : ""}`;
+  }
+  const allowTrans = params.category?.slug === "trans";
+  return cached(`el:${path}`, LIST_TTL, async () => parseEpornerList(await fetchHtml(path, EP_BASE, "eporner"), allowTrans));
+}
+
+async function epGetAlbum(galleryId: string): Promise<AlbumDetail | null> {
+  if (!/^[A-Za-z0-9]{6,24}$/.test(galleryId)) return null;
+  const key = `ea:${galleryId}`;
+  try {
+    return await cached(key, ALBUM_TTL, async () => parseEpornerGallery(await fetchHtml(`/gallery/${galleryId}/`, EP_BASE, "eporner"), galleryId));
+  } catch (err) {
+    if ((err as Error).message !== "UPSTREAM_PAUSED") {
+      cache.set(key, { at: Date.now(), ttl: MISS_TTL, value: null });
+      console.warn("[tube/albums] eporner gallery failed:", galleryId, (err as Error).message);
+    }
+    return null;
+  }
+}
+
+// ── Despacho ────────────────────────────────────────────────────────────────
+
+/** "eporner,pornhub" (por defecto): el primero que entregue resultados. */
+function albumProviders(): string[] {
+  return (process.env.TUBE_ALBUMS_PROVIDERS || "eporner,pornhub")
+    .toLowerCase()
+    .split(",")
+    .map((x) => x.trim())
+    .filter((x) => x === "eporner" || x === "pornhub");
+}
+
+export async function listAlbums(params: ListParams): Promise<AlbumItem[]> {
+  if (!albumsEnabled()) return [];
+  for (const provider of albumProviders()) {
+    try {
+      const items = provider === "eporner" ? await epListAlbums(params) : await phListAlbums(params);
+      if (items.length) return items;
+    } catch (err) {
+      if ((err as Error).message !== "UPSTREAM_PAUSED") console.warn(`[tube/albums] ${provider} list failed:`, (err as Error).message);
+    }
+  }
+  return [];
+}
+
+export async function getAlbum(id: string): Promise<AlbumDetail | null> {
+  if (!albumsEnabled()) return null;
+  if (id.startsWith(EP_PREFIX)) return epGetAlbum(id.slice(EP_PREFIX.length));
+  return phGetAlbum(id);
 }
 
 export async function getPhoto(id: string): Promise<PhotoDetail | null> {
@@ -312,7 +481,7 @@ export async function featuredAlbums(set: FeaturedSet, find: (slug: string) => T
     const sources: Array<{ q?: string; category?: TubeCategory | null }> =
       set === "home"
         ? [{ category: find("chilenas") }, { category: find("caseros") }, { category: find("latinas") }]
-        : [{ category: find("chilenas") }, { q: "chile" }, { category: find("latinas") }];
+        : [{ category: find("chilenas") }, { category: find("latinas") }];
     const lists = await Promise.all(sources.map((src) => listAlbums({ ...src, sort: "populares", page: 1 })));
     const seen = new Set<string>();
     const picked: AlbumItem[] = [];
@@ -324,6 +493,8 @@ export async function featuredAlbums(set: FeaturedSet, find: (slug: string) => T
     }
     const withHd = await Promise.all(
       picked.map(async (a) => {
+        // Eporner: la foto completa sale de la miniatura, sin otra petición.
+        if (a.id.startsWith(EP_PREFIX) && a.coverUrl) return { ...a, coverUrl: epFull(a.coverUrl) };
         const album = await getAlbum(a.id);
         const first = album?.photos[0];
         if (!first) return a;

@@ -3,7 +3,6 @@ import TubeNav from "../TubeNav";
 import AlbumGrid from "./AlbumGrid";
 import VideoGrid from "../VideoGrid";
 import Pagination from "../Pagination";
-import SortTabs from "../SortTabs";
 import { jsonLdString } from "../../../lib/jsonLd";
 import { SITE_URL, albumHref, tubeServerFetch, type AlbumItem, type TubeListResponse, type TubeSort } from "../../../lib/tube";
 
@@ -68,7 +67,8 @@ export default async function FotosListing({
           </h1>
           {intro && page === 1 && <div className="mt-1 line-clamp-2 max-w-3xl text-[13px] leading-relaxed text-white/55 sm:mt-1.5 sm:line-clamp-none sm:text-sm">{intro}</div>}
         </div>
-        <SortTabs sort={sort} hrefFor={(s) => hrefFor({ sort: s, page: 1 })} />
+        {/* Sin orden: el proveedor de fotos (Eporner) sólo permite "más
+            recientes" según su robots.txt. */}
       </header>
       {albums.length > 0 ? (
         <AlbumGrid albums={albums} />

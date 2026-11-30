@@ -38,17 +38,22 @@ function loadVideos(): Promise<TubeItem[]> {
   return videoCache;
 }
 
-let albumCache: Promise<AlbumItem[]> | null = null;
-function loadAlbums(): Promise<AlbumItem[]> {
-  if (!albumCache) {
-    albumCache = apiFetch<{ albums: AlbumItem[] }>("/tube/albums?sort=populares")
+/* Álbumes destacados con la portada en tamaño completo (la API los arma y
+   los deja en caché). Inicio: chilenas → caseras → latinas. Listados:
+   chilenas → latinas. */
+const featuredCache = new Map<string, Promise<AlbumItem[]>>();
+function loadFeatured(set: "home" | "listing"): Promise<AlbumItem[]> {
+  let p = featuredCache.get(set);
+  if (!p) {
+    p = apiFetch<{ albums: AlbumItem[] }>(`/tube/albums/featured?set=${set}`)
       .then((r) => (r?.albums ?? []).slice(0, 12))
       .catch(() => {
-        albumCache = null;
-        return [];
+        featuredCache.delete(set);
+        return [] as AlbumItem[];
       });
+    featuredCache.set(set, p);
   }
-  return albumCache;
+  return p;
 }
 
 function HotChip() {
@@ -81,10 +86,22 @@ function VideoTile({ v }: { v: TubeItem }) {
 
 function AlbumTile({ a }: { a: AlbumItem }) {
   return (
-    <Link href={albumHref(a)} className="group relative block aspect-[3/4] overflow-hidden rounded-2xl bg-white/[0.04]">
+    <Link href={albumHref(a)} data-album-card className="group relative block aspect-[3/4] overflow-hidden rounded-2xl bg-white/[0.04]">
       {a.coverUrl && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={a.coverUrl} alt={a.title} loading="lazy" decoding="async" width={150} height={188} className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" />
+        <img
+          src={a.coverUrl}
+          alt={a.title}
+          loading="lazy"
+          decoding="async"
+          width={300}
+          height={400}
+          onError={(e) => {
+            const card = (e.currentTarget as HTMLElement).closest("[data-album-card]") as HTMLElement | null;
+            if (card) card.style.display = "none";
+          }}
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]"
+        />
       )}
       <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-2.5 pb-2 pt-8">
         <span className="line-clamp-1 text-[13px] font-semibold text-white">{a.title}</span>
@@ -94,34 +111,6 @@ function AlbumTile({ a }: { a: AlbumItem }) {
       </span>
     </Link>
   );
-}
-
-/* Listados de escorts: fotos de chilenas primero (hay pocas: las que tienen
-   la etiqueta chilena o chile) y se completa con latinas populares. */
-let chileAlbumCache: Promise<AlbumItem[]> | null = null;
-function loadChileanAlbums(): Promise<AlbumItem[]> {
-  if (!chileAlbumCache) {
-    const get = (qs: string) =>
-      apiFetch<{ albums: AlbumItem[] }>(`/tube/albums?${qs}`)
-        .then((r) => r?.albums ?? [])
-        .catch(() => [] as AlbumItem[]);
-    chileAlbumCache = Promise.all([
-      get("category=chilenas&sort=populares"),
-      get("q=chile&sort=populares"),
-      get("category=latinas&sort=populares"),
-    ]).then((lists) => {
-      const seen = new Set<string>();
-      const out: AlbumItem[] = [];
-      for (const a of lists.flat()) {
-        if (seen.has(a.id) || !a.coverUrl) continue;
-        seen.add(a.id);
-        out.push(a);
-      }
-      if (!out.length) chileAlbumCache = null;
-      return out.slice(0, 12);
-    });
-  }
-  return chileAlbumCache;
 }
 
 export default function HotPromo({
@@ -178,7 +167,7 @@ export default function HotPromo({
     let alive = true;
     // Todo de una vez: si la fila de álbumes llegara después, empujaría el
     // contenido de abajo con el bloque ya a la vista (salto visible / CLS).
-    Promise.all([loadVideos(), isHome ? loadAlbums() : loadChileanAlbums()]).then(([v, a]) => {
+    Promise.all([loadVideos(), loadFeatured(isHome ? "home" : "listing")]).then(([v, a]) => {
       if (!alive) return;
       setAlbums(a);
       setVideos(v);
@@ -232,31 +221,33 @@ export default function HotPromo({
     <section aria-label="Videos y fotos de UZEED Hot" className={className}>
       <div className="mb-3 flex items-end justify-between gap-3">
         <h2 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight">
-          Videos y fotos <HotChip />
+          Fotos y videos <HotChip />
         </h2>
-        <Link href="/videos" className="shrink-0 pb-1 text-sm text-fuchsia-400 hover:text-fuchsia-300">
+        <Link href="/fotos" className="shrink-0 pb-1 text-sm text-fuchsia-400 hover:text-fuchsia-300">
           Ver todos
         </Link>
       </div>
       <p className="-mt-1.5 mb-3 text-sm text-white/50">Porno chileno, casero y latino gratis en UZEED Hot.</p>
 
-      <RowScroller className="-mx-4 snap-x snap-mandatory gap-3 px-4 pb-2 sm:mx-0 sm:px-0">
-        {videos.map((v) => (
-          <div key={v.id} className="w-[72vw] max-w-[340px] shrink-0 snap-start sm:w-[44vw] md:w-[320px]">
-            <VideoTile v={v} />
-          </div>
-        ))}
-      </RowScroller>
-
+      {/* Fotos primero y en grande: una foto de una mujer llama más que la
+          portada de un video. */}
       {albums.length > 0 && (
-        <RowScroller className="-mx-4 mt-3 snap-x snap-mandatory gap-3 px-4 pb-2 sm:mx-0 sm:px-0">
+        <RowScroller className="-mx-4 snap-x snap-mandatory gap-3 px-4 pb-2 sm:mx-0 sm:px-0">
           {albums.map((a) => (
-            <div key={a.id} className="w-[36vw] max-w-[180px] shrink-0 snap-start sm:w-[22vw] md:w-[170px]">
+            <div key={a.id} className="w-[58vw] max-w-[280px] shrink-0 snap-start sm:w-[34vw] md:w-[240px]">
               <AlbumTile a={a} />
             </div>
           ))}
         </RowScroller>
       )}
+
+      <RowScroller className="-mx-4 mt-3 snap-x snap-mandatory gap-3 px-4 pb-2 sm:mx-0 sm:px-0">
+        {videos.map((v) => (
+          <div key={v.id} className="w-[56vw] max-w-[260px] shrink-0 snap-start sm:w-[34vw] md:w-[240px]">
+            <VideoTile v={v} />
+          </div>
+        ))}
+      </RowScroller>
 
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         <Link
