@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 import TubeNav from "../TubeNav";
 import AlbumGrid from "./AlbumGrid";
+import VideoGrid from "../VideoGrid";
 import Pagination from "../Pagination";
 import SortTabs from "../SortTabs";
 import { jsonLdString } from "../../../lib/jsonLd";
-import { SITE_URL, albumHref, tubeServerFetch, type AlbumItem, type TubeSort } from "../../../lib/tube";
+import { SITE_URL, albumHref, tubeServerFetch, type AlbumItem, type TubeListResponse, type TubeSort } from "../../../lib/tube";
 
 type ListResponse = { albums: AlbumItem[]; page: number; hasMore: boolean };
 
@@ -35,6 +36,12 @@ export default async function FotosListing({
   if (q) qs.set("q", q);
   const data = await tubeServerFetch<ListResponse>(`/tube/albums?${qs.toString()}`, 900);
   const albums = data?.albums || [];
+  /* Sin álbumes (el proveedor no responde o no hay resultados): en vez de una
+     página vacía se muestran videos populares de la misma categoría. */
+  const fallback =
+    albums.length === 0 && page === 1
+      ? await tubeServerFetch<TubeListResponse>(`/tube/videos?sort=populares${category ? `&category=${category}` : ""}`, 600)
+      : null;
 
   const ld = [
     {
@@ -63,7 +70,18 @@ export default async function FotosListing({
         </div>
         <SortTabs sort={sort} hrefFor={(s) => hrefFor({ sort: s, page: 1 })} />
       </header>
-      <AlbumGrid albums={albums} />
+      {albums.length > 0 ? (
+        <AlbumGrid albums={albums} />
+      ) : fallback?.videos?.length ? (
+        <>
+          <p className="mb-4 rounded-xl border border-white/[0.07] bg-white/[0.02] px-4 py-3 text-sm text-white/60">
+            Las fotos se están actualizando y vuelven en un rato. Mientras tanto, mira estos videos.
+          </p>
+          <VideoGrid videos={fallback.videos.slice(0, 24)} />
+        </>
+      ) : (
+        <AlbumGrid albums={albums} emptyText="Las fotos se están actualizando y vuelven en un rato." />
+      )}
       <Pagination page={page} hasMore={Boolean(data?.hasMore)} hrefFor={(p) => hrefFor({ page: p, sort })} />
       {footer}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(ld) }} />
