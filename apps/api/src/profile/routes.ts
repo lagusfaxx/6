@@ -454,10 +454,16 @@ profileRouter.get(
         longitude: true,
         businessOpen: true,
         businessPublished: true,
+        isActive: true,
       },
     });
     if (!profile) return res.status(404).json({ error: "NOT_FOUND" });
     const isOwner = viewerId === profile.id;
+    /* Profesional apagada (por ella, por el equipo o retenida por riesgo):
+       sin ficha pública, ni por enlace directo. */
+    if (profile.profileType === "PROFESSIONAL" && !profile.isActive && !isOwner) {
+      return res.status(404).json({ error: "NOT_FOUND", reason: "INACTIVE" });
+    }
     /* Local o tienda que el dueño sacó del directorio: sólo lo ve él. */
     const isBusiness = profile.profileType === "SHOP" || profile.profileType === "ESTABLISHMENT";
     if (isBusiness && !profile.businessPublished && !isOwner) {

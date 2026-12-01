@@ -109,7 +109,7 @@ export function friendlyErrorMessage(err: any): string {
   const status = err?.status;
   if (status === 429) return "Demasiadas solicitudes, intenta en unos segundos.";
   if (status === 401) return "Inicia sesión para continuar.";
-  if (status === 403) return "No tienes permisos para realizar esta acción.";
+  if (status === 403) return err?.body?.message || "No tienes permisos para realizar esta acción.";
   if (err?.body?.message) return err.body.message;
   const detailsMsg = flattenValidation(err?.body?.details);
   if (detailsMsg) return detailsMsg;
@@ -140,12 +140,26 @@ export function safeRedirect(target: string | null | undefined, fallback = "/"):
   return trimmed;
 }
 
+/* En registro e inicio de sesión se manda el id del navegador (el mismo de
+   las estadísticas): la API lo usa para frenar perfiles creados en serie
+   desde un mismo aparato. */
+function authVisitorHeader(path: string): Record<string, string> {
+  if (typeof window === "undefined" || !path.startsWith("/auth/")) return {};
+  try {
+    const vid = window.localStorage.getItem("uzeed_vid");
+    return vid && /^[A-Za-z0-9-]{8,64}$/.test(vid) ? { "X-Uzeed-Vid": vid } : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const base = getApiBase();
   const url = `${base}${path}`;
   const headers = {
     ...(init?.headers || {}),
     ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+    ...authVisitorHeader(path),
   };
   const opts: RequestInit = { ...init, credentials: "include", headers };
 

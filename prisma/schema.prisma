@@ -551,6 +551,17 @@ model User {
   deletedAt           DateTime?
   adminManaged        Boolean           @default(false)
   adminQualityScore   Float?
+  /// Riesgo de cuenta falsa o en serie (0–100), calculado solo al registrarse
+  /// y en las primeras visitas con sesión. `riskReasons` explica el puntaje.
+  riskScore           Int?
+  riskReasons         String[]          @default([])
+  /// Retenida por riesgo: el perfil queda oculto (isActive=false) y no se
+  /// vuelve a publicar solo hasta que el equipo la revise o pase la
+  /// verificación facial.
+  riskHoldAt          DateTime?
+  /// El equipo ya revisó el riesgo (aprobó o confirmó el bloqueo): no se
+  /// vuelve a retener sola por las mismas señales.
+  riskReviewedAt      DateTime?
   passwordSetToken          String?
   passwordSetTokenExpiresAt DateTime?
   twoFactorSecret           String?
@@ -637,6 +648,7 @@ model User {
   marketWithdrawals      MarketWithdrawal[]   @relation("MarketWithdrawals")
   marketReviews          MarketReview[]       @relation("MarketReviews")
   adminNotes             AdminUserNote[]      @relation("AdminNotesAbout")
+  accountSignals         AccountSignal[]
 
   // UZEED Videos (tube)
   tubeVideos             TubeVideo[]          @relation("TubeVideosByUser")
@@ -2690,4 +2702,26 @@ model TubeEarning {
 
   @@index([ownerId, createdAt])
   @@index([videoId])
+}
+
+/// Desde qué navegador e IP se usa cada cuenta (registro, inicio de sesión y
+/// visitas con sesión). Sirve para encontrar cuentas creadas por la misma
+/// persona. La IP nunca se guarda: sólo un hash con clave del servidor.
+/// Se deduplica por cuenta + navegador + IP.
+model AccountSignal {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  /// "register", "login" o "visit".
+  kind      String
+  /// Id persistente del navegador (localStorage "uzeed_vid").
+  visitorId String?
+  ipHash    String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([visitorId])
+  @@index([ipHash, createdAt])
 }

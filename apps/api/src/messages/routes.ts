@@ -14,6 +14,7 @@ import { sendToUser, broadcast } from "../realtime/sse";
 import { scheduleAutoReply } from "./autoReply";
 import { quickReplyTopicsFor } from "./quickReplies";
 import { safeUploadFilename } from "../lib/uploadFilename";
+import { ACCOUNT_HOLD_ERROR, isAccountHeld } from "../risk/accountRisk";
 
 export const messagesRouter = Router();
 
@@ -140,7 +141,8 @@ messagesRouter.get("/messages/:userId", requireAuth, asyncHandler(async (req, re
       avatarUrl: true,
       profileType: true,
       city: true,
-      quickReplies: true
+      quickReplies: true,
+      riskHoldAt: true
     }
   });
   if (!otherUser) return res.status(404).json({ error: "USER_NOT_FOUND" });
@@ -170,11 +172,14 @@ messagesRouter.get("/messages/:userId", requireAuth, asyncHandler(async (req, re
   });
   // Preguntas rápidas que el cliente puede tocar (sólo las que la
   // profesional respondió; las respuestas llegan como mensajes al tocarlas).
-  const { quickReplies, ...otherPublic } = otherUser;
+  const { quickReplies, riskHoldAt, ...otherPublic } = otherUser;
+  // Retenida por actividad sospechosa: el cliente ve un aviso en el chat y
+  // no se le ofrecen las preguntas rápidas (ver risk/accountRisk.ts).
+  const accountHold = Boolean(riskHoldAt);
   return res.json({
     messages,
-    other: otherPublic,
-    quickReplies: otherUser.profileType === "PROFESSIONAL" ? quickReplyTopicsFor(quickReplies) : []
+    other: { ...otherPublic, accountHold },
+    quickReplies: otherUser.profileType === "PROFESSIONAL" && !accountHold ? quickReplyTopicsFor(quickReplies) : []
   });
 }));
 
@@ -228,6 +233,7 @@ messagesRouter.post("/messages/:userId/typing", requireAuth, asyncHandler(async 
 messagesRouter.post("/messages/:userId", requireAuth, messageLimiter, asyncHandler(async (req, res) => {
   const me = req.session.userId;
   if (!me) return res.status(401).json({ error: "UNAUTHENTICATED" });
+  if (await isAccountHeld(me)) return res.status(403).json(ACCOUNT_HOLD_ERROR);
   if (!isUUID(me)) return res.status(400).json({ error: "INVALID_USER_ID" });
   const other = req.params.userId;
   if (!isUUID(other)) return res.status(400).json({ error: "INVALID_TARGET_ID" });
@@ -302,6 +308,7 @@ messagesRouter.post("/messages/:userId", requireAuth, messageLimiter, asyncHandl
 messagesRouter.post("/messages/:userId/attachment", requireAuth, messageLimiter, upload.single("file"), asyncHandler(async (req, res) => {
   const me = req.session.userId;
   if (!me) return res.status(401).json({ error: "UNAUTHENTICATED" });
+  if (await isAccountHeld(me)) return res.status(403).json(ACCOUNT_HOLD_ERROR);
   if (!isUUID(me)) return res.status(400).json({ error: "INVALID_USER_ID" });
   const other = req.params.userId;
   if (!isUUID(other)) return res.status(400).json({ error: "INVALID_TARGET_ID" });

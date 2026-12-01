@@ -4,6 +4,7 @@ import { prisma } from "../db";
 import { asyncHandler } from "../lib/asyncHandler";
 import { broadcast } from "../realtime/sse";
 import { chileStartOfToday } from "../lib/chileTime";
+import { recordAccountSignal } from "../risk/accountRisk";
 
 export const analyticsRouter = Router();
 
@@ -71,6 +72,9 @@ analyticsRouter.post(
         country,
       },
     });
+
+    // Aparato + conexión de la cuenta, para detectar perfiles en serie.
+    if (userId) void recordAccountSignal(req, userId, "visit", { visitorId: clientId(visitorId) });
 
     res.json({ ok: true });
   }),

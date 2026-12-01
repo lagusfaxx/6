@@ -507,7 +507,8 @@ adminRouter.put(
 
     const updated = await prisma.user.update({
       where: { id },
-      data: { isActive: !user.isActive },
+      // Activar desde el panel también libera una retención por riesgo.
+      data: user.isActive ? { isActive: false } : { isActive: true, riskHoldAt: null, riskReviewedAt: new Date() },
       select: { id: true, username: true, isActive: true },
     });
     return res.json({ profile: updated });
@@ -675,7 +676,14 @@ adminRouter.put(
       data.quickReplies = Object.keys(normalized).length ? normalized : Prisma.DbNull;
     }
 
-    if (isActive !== undefined) data.isActive = Boolean(isActive);
+    if (isActive !== undefined) {
+      data.isActive = Boolean(isActive);
+      // Activar desde el panel también libera una retención por riesgo.
+      if (data.isActive) {
+        data.riskHoldAt = null;
+        data.riskReviewedAt = new Date();
+      }
+    }
     if (gender !== undefined) {
       // El género decide en qué listados aparece el perfil (el home trata a los
       // perfiles sin género como femeninos), así que el admin puede corregirlo

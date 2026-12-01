@@ -17,6 +17,7 @@ import {
 import { connectRealtime } from "../../../lib/realtime";
 import Avatar from "../../../components/Avatar";
 import {
+  AlertTriangle,
   ArrowLeft,
   MapPin,
   Paperclip,
@@ -44,6 +45,8 @@ type ChatUser = {
   profileType: string;
   city: string | null;
   phone?: string | null;
+  /** Retenida por actividad sospechosa: se le advierte al cliente. */
+  accountHold?: boolean;
 };
 
 /** Pregunta rápida de la profesional (la respuesta llega como mensaje). */
@@ -677,6 +680,17 @@ export default function ChatPage() {
             </div>
           )}
 
+        </div>
+      )}
+
+      {/* Perfil retenido por actividad sospechosa: aviso fijo para el cliente. */}
+      {other?.accountHold && me?.id !== other.id && (
+        <div className="mx-4 mt-3 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-100">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+          <p>
+            <b>Perfil en revisión.</b> Esta cuenta fue marcada como sospechosa y está suspendida mientras verificamos su identidad.
+            No transfieras dinero ni abonos por adelantado.
+          </p>
         </div>
       )}
 

@@ -122,10 +122,12 @@ quickRepliesRouter.post(
         profileType: true,
         city: true,
         quickReplies: true,
+        riskHoldAt: true,
       },
     });
     const answer = normalizeQuickReplies(professional?.quickReplies)[topic.key];
-    if (!professional || professional.profileType !== "PROFESSIONAL" || !answer) {
+    // Cuenta retenida por riesgo: no responde nada en su nombre.
+    if (!professional || professional.profileType !== "PROFESSIONAL" || !answer || professional.riskHoldAt) {
       return res.status(404).json({ error: "QUICK_REPLY_NOT_FOUND" });
     }
 

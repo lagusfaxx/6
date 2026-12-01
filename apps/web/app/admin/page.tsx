@@ -35,6 +35,7 @@ import {
   MessageSquare,
   PieChart,
   Shield,
+  ShieldAlert,
   ShieldCheck,
   Bot,
   Store,
@@ -162,6 +163,7 @@ const notificationFallback: Record<string, { title: string; url: string }> = {
   deletion_requested: { title: "Solicitud de eliminacion", url: "/admin/privacy-requests" },
   phone_change_requested: { title: "Cambio de numero solicitado", url: "/admin/phone-changes" },
   name_change_requested: { title: "Cambio de nombre solicitado", url: "/admin/name-changes" },
+  account_risk_flag: { title: "Perfil sospechoso detectado", url: "/admin/riesgo" },
 };
 
 const NAV_ITEMS = [
@@ -170,6 +172,7 @@ const NAV_ITEMS = [
   { href: "/admin/embudo-registro", label: "Embudo registro", icon: Filter },
   { href: "/admin/expired-trials", label: "Pruebas caducadas", icon: Clock },
   { href: "/admin/verification", label: "Verificaciones", icon: UserCheck },
+  { href: "/admin/riesgo", label: "Perfiles en riesgo", icon: ShieldAlert },
   { href: "/admin/phone-changes", label: "Cambios de número", icon: Phone },
   { href: "/admin/name-changes", label: "Cambios de nombre", icon: Signature },
   { href: "/admin/profiles", label: "Perfiles", icon: Users },
@@ -647,6 +650,7 @@ export default function AdminIndex() {
                 {adminOnly && <QuickAction href="/admin/equipo" icon={ShieldCheck} label="Equipo" desc="Cuentas con acceso al panel" accent="cyan" />}
                 {adminOnly && <QuickAction href="/admin/claude" icon={Bot} label="Claude" desc="Accesos y bitácora del MCP" accent="fuchsia" />}
                 {<QuickAction href="/admin/rating" icon={Star} label="Catador" desc="Calificar perfiles" accent="amber" />}
+                {<QuickAction href="/admin/riesgo" icon={ShieldAlert} label="Perfiles en riesgo" desc="Falsos o en serie" accent="fuchsia" />}
                 {<QuickAction href="/admin/phone-changes" icon={Phone} label="Cambios de número" desc="Aprobar o rechazar" accent="fuchsia" />}
                 {<QuickAction href="/admin/name-changes" icon={Signature} label="Cambios de nombre" desc="Aprobar o rechazar" accent="fuchsia" />}
                 {<QuickAction href="/admin/deposits" icon={CircleDollarSign} label="Depositos" desc={`${metrics.pendingDeposits} pendientes`} accent="emerald" />}

@@ -34,6 +34,7 @@ import {
 import { safeUploadFilename } from "../lib/uploadFilename";
 import { parseServiceCategories, primaryFromServiceCategories } from "../lib/serviceCategories";
 import { findUserWithPhone } from "../profile/phoneChange";
+import { recordAccountSignal, visitorIdFromRequest } from "../risk/accountRisk";
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -483,6 +484,9 @@ authRouter.post(
     req.session.userId = user.id;
     req.session.role = user.role;
 
+    // Aparato y conexión del registro; puede retener el perfil si es riesgoso.
+    await recordAccountSignal(req, user.id, "register", { visitorId: visitorIdFromRequest(req, payload.visitorId) });
+
     if (user.profileType === "PROFESSIONAL") {
       await createProfessionalForumThread({
         userId: user.id,
@@ -764,6 +768,9 @@ authRouter.post(
       throw err;
     }
 
+    // Aparato y conexión del registro; puede retener el perfil si es riesgoso.
+    await recordAccountSignal(req, user.id, "register", { visitorId: visitorIdFromRequest(req, b.visitorId) });
+
     // Create forum thread
     await createProfessionalForumThread({
       userId: user.id,
@@ -813,6 +820,8 @@ authRouter.post(
 
     req.session.userId = user.id;
     req.session.role = user.role;
+
+    void recordAccountSignal(req, user.id, "login");
 
     // 2FA enforcement for admins: if the account is an admin (by role or by
     // configured admin email) and has TOTP enrolled, hold the session in a
@@ -946,6 +955,7 @@ authRouter.get(
       undisclosedFields: true,
       businessOpen: true,
       businessPublished: true,
+      riskHoldAt: true,
     };
     let user: any;
     try {
@@ -1015,6 +1025,8 @@ authRouter.get(
         requiresPayment,
         profileCompletion,
         twoFactorPending: Boolean((req.session as any).twoFactorPending),
+        // Retenida por riesgo: la web la manda a verificarse (/cuenta/verificar).
+        accountHold: Boolean(user.riskHoldAt),
       },
     });
   }),

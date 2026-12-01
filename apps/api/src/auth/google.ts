@@ -25,6 +25,7 @@ import { autoReplyFields } from "../messages/autoReply";
 import { isPanelStaff } from "./twoFactor";
 import { safeUploadFilename } from "../lib/uploadFilename";
 import { parseServiceCategories, primaryFromServiceCategories } from "../lib/serviceCategories";
+import { recordAccountSignal } from "../risk/accountRisk";
 
 export const googleAuthRouter = Router();
 
@@ -248,6 +249,7 @@ googleAuthRouter.get(
     req.session.userId = user.id;
     req.session.role = user.role as "USER" | "ADMIN";
     (req.session as any).twoFactorPending = requires2FA;
+    void recordAccountSignal(req, user.id, "login");
     await persistSession(req);
 
     // Admins with TOTP enabled need to clear the challenge before they can
@@ -349,6 +351,7 @@ async function finalizeGoogleSession(
   });
   req.session.userId = user.id;
   req.session.role = user.role as "USER" | "ADMIN";
+  void recordAccountSignal(req, user.id, "register");
   // Si la cuenta ya existía y es del panel, igual debe resolver el 2FA.
   const staff = await prisma.user.findUnique({
     where: { id: user.id },

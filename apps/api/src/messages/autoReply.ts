@@ -115,10 +115,12 @@ async function deliverAutoReply(professionalId: string, clientId: string, since:
       city: true,
       autoReplyEnabled: true,
       autoReplyMessage: true,
+      riskHoldAt: true,
     },
   });
   const body = (professional?.autoReplyMessage || "").trim();
-  if (!professional?.autoReplyEnabled || !body) return;
+  // Cuenta retenida por riesgo: no responde nada en su nombre.
+  if (!professional?.autoReplyEnabled || !body || professional.riskHoldAt) return;
 
   // Si ya respondió ella, no hace falta el automático (y quedaría raro).
   const ownReply = await prisma.message.findFirst({

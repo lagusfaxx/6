@@ -505,12 +505,23 @@ directoryRouter.get(
         serviceTags: true,
         profileType: true,
         isVerified: true,
+        isActive: true,
+        riskHoldAt: true,
       },
     });
-    // Mismo criterio de visibilidad que /professionals/:id: profesional verificado.
+    // Mismo criterio de visibilidad que /professionals/:id: profesional
+    // verificada y publicada (una ficha apagada no se abre ni por enlace).
     // (El filtro por suscripción/plan sigue desactivado en el directorio — ver
     // "DEV: subscription filter removed during development" en este archivo.)
-    if (!u || u.profileType !== "PROFESSIONAL" || !u.isVerified) {
+    // Retenida por actividad sospechosa: la web muestra una advertencia.
+    if (u && u.profileType === "PROFESSIONAL" && u.riskHoldAt) {
+      return res.status(404).json({
+        error: "not_found",
+        reason: "ACCOUNT_HOLD",
+        locked: { id: u.id, username: u.username, displayName: u.displayName || u.username, avatarUrl: u.avatarUrl, city: u.city ?? null },
+      });
+    }
+    if (!u || u.profileType !== "PROFESSIONAL" || !u.isVerified || !u.isActive) {
       return res.status(404).json({ error: "not_found" });
     }
     return res.json({
@@ -872,6 +883,7 @@ directoryRouter.get(
         coverPositionX: true,
         coverPositionY: true,
         isActive: true,
+        riskHoldAt: true,
         lastSeen: true,
         bio: true,
         gender: true,
@@ -953,6 +965,20 @@ directoryRouter.get(
       }
     }
     if (!u) return res.status(404).json({ error: "not_found" });
+    // Retenida por actividad sospechosa: el cliente que llega por un enlace
+    // ve una advertencia (nombre y foto, sin contacto), no la ficha.
+    if (u.riskHoldAt && !isAdminViewer && req.session.userId !== id) {
+      return res.status(404).json({
+        error: "not_found",
+        reason: "ACCOUNT_HOLD",
+        locked: { id: u.id, username: u.username, displayName: u.displayName || u.username, avatarUrl: u.avatarUrl, coverUrl: u.coverUrl, city: u.city ?? null },
+      });
+    }
+    // Apagada (por ella, por el equipo o retenida por riesgo): no se abre ni
+    // por enlace directo. Ella y el equipo sí la ven.
+    if (!u.isActive && !isAdminViewer && req.session.userId !== id) {
+      return res.status(404).json({ error: "not_found", reason: "INACTIVE" });
+    }
     // Con el cobro activo, un perfil sin plan vigente no se muestra (salvo a
     // su dueña y al equipo, para que pueda ver su ficha y pagar).
     if (!isAdminViewer && req.session.userId !== id && !(await userHasActivePlan(id))) {

@@ -48,7 +48,7 @@ export function registerActionTools(server: McpServer, ctx: McpContext) {
         const id = await findUserRef(usuario);
         if (!id) return errorResult(`No encontré al usuario "${usuario}".`);
         const before = await prisma.user.findUnique({ where: { id }, select: { isActive: true } });
-        const updated = await prisma.user.update({ where: { id }, data: { isActive: activo }, select: PROFILE_SELECT });
+        const updated = await prisma.user.update({ where: { id }, data: activo ? { isActive: true, riskHoldAt: null, riskReviewedAt: new Date() } : { isActive: false }, select: PROFILE_SELECT });
         return jsonResult({ antes: before, perfil: updated });
       }
     ),

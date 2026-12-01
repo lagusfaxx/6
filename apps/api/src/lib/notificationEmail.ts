@@ -650,3 +650,32 @@ export async function sendVerificationRejectedEmail(
   );
   await send(email, "Tu perfil no fue aprobado — UZEED", html);
 }
+
+/* ─── Cuenta retenida por actividad sospechosa ─── */
+
+/**
+ * Aviso a una cuenta retenida por riesgo (ver risk/accountRisk.ts): el
+ * perfil está oculto hasta que pase la verificación facial. Es transaccional
+ * (no se puede desuscribir): sin él la persona no sabe por qué desapareció.
+ * No dice qué señales se detectaron, para no enseñar a esquivarlas.
+ */
+export async function sendAccountHoldEmail(email: string, displayName: string | null) {
+  const name = esc(displayName || "");
+  const html = wrapEmail(
+    "Verifica tu cuenta",
+    [
+      paragraph(name ? `Hola ${name},` : "Hola,"),
+      paragraph(
+        "Detectamos actividad inusual en tu cuenta de UZEED, por lo que la marcamos como sospechosa. " +
+          "Mientras tanto tu perfil está oculto y no recibe contactos.",
+      ),
+      paragraph(
+        "Para reactivarla solo necesitas verificar tu identidad: son 3 fotos de tu cara y toma menos de un minuto. " +
+          "Cuando el equipo apruebe la verificación, tu perfil vuelve a publicarse.",
+      ),
+      ctaButton("Verificar ahora", `${config.appUrl.replace(/\/$/, "")}/cuenta/verificar`),
+      paragraph("Si crees que es un error, responde este correo y lo revisamos."),
+    ].join(""),
+  );
+  await send(email, "Tu cuenta necesita verificación — UZEED", html);
+}
