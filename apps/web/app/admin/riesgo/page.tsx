@@ -9,7 +9,7 @@ import { apiFetch } from "../../../lib/api";
 import Avatar from "../../../components/Avatar";
 
 /**
- * Perfiles retenidos por riesgo: la API los oculta solos cuando parecen
+ * Perfiles sospechosos: la API los marca (sin ocultarlos) cuando parecen
  * falsos o creados en serie (mismo aparato, correo con el mismo patrón,
  * texto copiado, fecha de nacimiento inventada). Aquí se aprueban o se
  * bloquean, solos o con todas sus cuentas vinculadas.
@@ -167,7 +167,7 @@ export default function AdminRiskPage() {
   }
 
   async function review(u: RiskUser, action: "approve" | "block" | "block_linked") {
-    if (action === "block_linked" && !window.confirm(`¿Bloquear a @${u.username} y a todas sus cuentas del mismo aparato o correo?`)) return;
+    if (action === "block_linked" && !window.confirm(`¿Retener a @${u.username} y a todas sus cuentas del mismo aparato o correo? Se ocultan, deben verificarse y les llega un correo.`)) return;
     setBusyId(u.id);
     setError(null);
     try {
@@ -176,7 +176,7 @@ export default function AdminRiskPage() {
         body: JSON.stringify({ action }),
       });
       const names = (res?.updated ?? []).map((n) => `@${n}`).join(", ");
-      setSuccess(action === "approve" ? `@${u.username} aprobada y publicada.` : `Bloqueadas: ${names}.`);
+      setSuccess(action === "approve" ? `@${u.username} marcada como real.` : `Retenidas (se les envió el correo): ${names}.`);
       load();
     } catch (e: any) {
       setError(e?.message || "No se pudo guardar.");
@@ -203,19 +203,19 @@ export default function AdminRiskPage() {
             Perfiles en riesgo
           </h1>
           <p className="text-xs text-white/40">
-            Perfiles nuevos que parecen falsos o creados en serie. Quedan ocultos hasta que los revises o pasen la verificación facial.
+            Perfiles nuevos que parecen falsos o creados en serie. Siguen publicados: tú decides si retenerlos (se ocultan, deben verificarse y les llega un correo).
           </p>
         </div>
         {pending > 0 && (
           <span className="ml-auto shrink-0 rounded-full border border-red-500/30 bg-red-500/15 px-2.5 py-1 text-xs font-semibold text-red-200">
-            {pending} retenido{pending !== 1 ? "s" : ""}
+            {pending} por revisar
           </span>
         )}
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
         {[
-          { v: false, label: "Retenidos sin revisar" },
+          { v: false, label: "Por revisar" },
           { v: true, label: "Todos con riesgo (30 días)" },
         ].map((t) => (
           <button
@@ -259,12 +259,12 @@ export default function AdminRiskPage() {
         </div>
       ) : users.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-8 text-center text-sm text-white/45">
-          {all ? "Ningún perfil nuevo con riesgo." : "No hay perfiles retenidos. 🎉"}
+          {all ? "Ningún perfil nuevo con riesgo." : "No hay perfiles sospechosos por revisar. 🎉"}
         </div>
       ) : (
         <div className="mt-4 space-y-3">
           {users.map((u) => {
-            const pendingReview = Boolean(u.riskHoldAt && !u.riskReviewedAt);
+            const pendingReview = !u.riskReviewedAt;
             return (
               <div key={u.id} className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
                 <div className="flex items-start gap-3">
@@ -281,11 +281,13 @@ export default function AdminRiskPage() {
                       )}
                       {u.riskHoldAt ? (
                         <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] text-red-300">
-                          {u.riskReviewedAt ? "Bloqueada" : "Retenida"}
+                          Retenida
                         </span>
                       ) : !u.isActive ? (
                         <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/50">Oculta</span>
-                      ) : null}
+                      ) : (
+                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-200">Sospechosa · sigue publicada</span>
+                      )}
                     </div>
                     <p className="text-[11px] text-white/40">
                       @{u.username}
@@ -324,14 +326,14 @@ export default function AdminRiskPage() {
                       disabled={busyId === u.id}
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2.5 text-xs font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
                     >
-                      <Users className="h-3.5 w-3.5" /> Bloquear con vinculadas
+                      <Users className="h-3.5 w-3.5" /> Retener con vinculadas
                     </button>
                     <button
                       onClick={() => review(u, "block")}
                       disabled={busyId === u.id}
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-xs font-semibold text-white/70 transition hover:bg-white/[0.08] hover:text-red-300 disabled:opacity-50"
                     >
-                      <Ban className="h-3.5 w-3.5" /> Bloquear
+                      <Ban className="h-3.5 w-3.5" /> Retener
                     </button>
                     <button
                       onClick={() => review(u, "approve")}
@@ -339,7 +341,7 @@ export default function AdminRiskPage() {
                       className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-violet-600 px-3 py-2.5 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50"
                     >
                       {busyId === u.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-                      Es real, publicar
+                      Es real
                     </button>
                   </div>
                 )}

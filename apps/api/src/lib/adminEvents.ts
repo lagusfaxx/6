@@ -14,7 +14,7 @@ export type AdminEventType =
   | "mcp_authorized"
   | "stats_alert"
   | "whatsapp_prospect_replied"
-  | "account_risk_hold";
+  | "account_risk_flag";
 
 type AdminEventInput = {
   type: AdminEventType;
@@ -73,9 +73,9 @@ const ADMIN_EVENT_CONFIG: Record<
     body: "Se conectó Claude (MCP) con una cuenta del equipo. Si no fuiste tú, revoca el acceso.",
     url: "/admin",
   },
-  account_risk_hold: {
-    title: "Perfil retenido por riesgo",
-    body: "Un perfil nuevo parece falso o creado en serie (mismo aparato, correo o texto que otros). Quedó oculto hasta que lo revises.",
+  account_risk_flag: {
+    title: "Perfil sospechoso detectado",
+    body: "Un perfil nuevo parece falso o creado en serie (mismo aparato, correo o texto que otros). Sigue publicado: revísalo y decide si retenerlo.",
     url: "/admin/riesgo",
   },
   face_verification_submitted: {

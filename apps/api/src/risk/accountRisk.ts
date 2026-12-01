@@ -5,15 +5,17 @@
  * iniciar sesión y en sus visitas con sesión. Con eso y con los datos de la
  * ficha se calcula un puntaje de riesgo (0–100) para los perfiles nuevos:
  *
- *  - Mismo aparato que otro perfil ............ +40 (dos o más: retención directa)
+ *  - Mismo aparato que otro perfil ............ +40 (dos o más: 100)
  *  - Misma conexión (IP) que otro perfil nuevo  +15
  *  - Correo con el mismo patrón que otros ...... +30 (ej. "…cid…@gmail")
  *  - Texto de la bio copiado de otro perfil .... +20
  *  - Fecha de nacimiento ≈ fecha de registro ... +15 (la que deja el selector)
  *
- * Con 60 o más el perfil queda RETENIDO: se oculta, no se vuelve a publicar
- * solo y aparece en /admin/riesgo con el motivo y las cuentas vinculadas.
- * Se libera cuando el equipo lo aprueba o pasa la verificación facial.
+ * Con 60 o más el perfil se MARCA como sospechoso: sigue publicado, pero
+ * avisa a los admins y aparece en /admin/riesgo con el motivo y las cuentas
+ * vinculadas. Nada se oculta solo: RETENER (ocultarlo, pedirle verificación
+ * facial y mandarle el correo) lo decide el equipo con `holdAccount`.
+ * Se libera cuando pasa la verificación facial o el equipo lo aprueba.
  *
  * La IP nunca se guarda: sólo un HMAC con la clave de sesión del servidor.
  * Nada de esto bloquea el registro salvo el tope por aparato (ver
@@ -27,7 +29,8 @@ import { config } from "../config";
 import { emitAdminEvent } from "../lib/adminEvents";
 import { sendAccountHoldEmail } from "../lib/notificationEmail";
 
-export const RISK_HOLD_SCORE = 60;
+/** Desde este puntaje el perfil se marca como sospechoso (aviso al equipo, no se oculta). */
+export const RISK_FLAG_SCORE = 60;
 /** Perfiles que puede crear un mismo aparato antes de que se frene el siguiente. */
 export const MAX_PROFILES_PER_DEVICE = 2;
 /** Sólo se evalúan cuentas recientes: las antiguas ya pasaron por el equipo. */
@@ -303,8 +306,11 @@ function emailFragments(email: string, name: string): Set<string> {
 export type RiskResult = {
   score: number;
   reasons: string[];
+  /** Retenida (oculta y obligada a verificarse): sólo la pone el equipo. */
   held: boolean;
-  newlyHeld: boolean;
+  /** Puntaje sobre el umbral: aparece en /admin/riesgo para revisar. */
+  flagged: boolean;
+  newlyFlagged: boolean;
   linked: LinkedAccount[];
 };
 
@@ -349,6 +355,7 @@ export async function evaluateAccountRisk(userId: string, opts: { persist?: bool
       isActive: true,
       riskHoldAt: true,
       riskReviewedAt: true,
+      riskScore: true,
     },
   });
   if (!user || user.deletedAt || user.role !== "USER") return null;
@@ -490,34 +497,29 @@ export async function evaluateAccountRisk(userId: string, opts: { persist?: bool
   }
 
   score = forceHold ? 100 : Math.min(100, score);
-  const shouldHold = score >= RISK_HOLD_SCORE;
+  const flagged = score >= RISK_FLAG_SCORE;
   const linked = [...links.values()].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  let newlyHeld = false;
+  // Sólo avisa: el perfil sigue publicado. Retenerlo lo decide el equipo
+  // en /admin/riesgo (un puntaje alto también puede ser una persona real).
+  const newlyFlagged = flagged && (user.riskScore ?? 0) < RISK_FLAG_SCORE;
 
   if (persist) {
-    const data: Record<string, unknown> = { riskScore: score, riskReasons: reasons };
-    if (shouldHold && !user.riskHoldAt) {
-      data.riskHoldAt = new Date();
-      data.isActive = false;
-      newlyHeld = true;
-    }
-    await prisma.user.update({ where: { id: user.id }, data });
-    if (newlyHeld) {
+    await prisma.user.update({ where: { id: user.id }, data: { riskScore: score, riskReasons: reasons } });
+    if (newlyFlagged) {
       await prisma.adminUserNote
         .create({
           data: {
             userId: user.id,
             source: "riesgo",
-            text: `Retenida automáticamente (riesgo ${score}/100): ${reasons.join(". ")}.`,
+            text: `Marcada como sospechosa (riesgo ${score}/100): ${reasons.join(". ")}. Sigue publicada hasta que el equipo decida.`,
           },
         })
         .catch(() => {});
-      await emitAdminEvent({ type: "account_risk_hold", user: user.username, targetId: user.id }).catch(() => {});
-      await notifyAccountHeld(user.id);
+      await emitAdminEvent({ type: "account_risk_flag", user: user.username, targetId: user.id }).catch(() => {});
     }
   }
 
-  return { score, reasons, held: Boolean(user.riskHoldAt) || newlyHeld, newlyHeld, linked };
+  return { score, reasons, held: Boolean(user.riskHoldAt), flagged, newlyFlagged, linked };
 }
 
 /** Cuentas vinculadas a una cuenta (para el panel), sin guardar nada. */

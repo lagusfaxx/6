@@ -163,7 +163,7 @@ const notificationFallback: Record<string, { title: string; url: string }> = {
   deletion_requested: { title: "Solicitud de eliminacion", url: "/admin/privacy-requests" },
   phone_change_requested: { title: "Cambio de numero solicitado", url: "/admin/phone-changes" },
   name_change_requested: { title: "Cambio de nombre solicitado", url: "/admin/name-changes" },
-  account_risk_hold: { title: "Perfil retenido por riesgo", url: "/admin/riesgo" },
+  account_risk_flag: { title: "Perfil sospechoso detectado", url: "/admin/riesgo" },
 };
 
 const NAV_ITEMS = [

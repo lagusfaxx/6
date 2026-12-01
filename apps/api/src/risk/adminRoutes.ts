@@ -6,7 +6,7 @@ import { Router } from "express";
 import { prisma } from "../db";
 import { requireAdmin } from "../auth/middleware";
 import { asyncHandler } from "../lib/asyncHandler";
-import { holdAccount, linkedAccounts } from "./accountRisk";
+import { holdAccount, linkedAccounts, RISK_FLAG_SCORE } from "./accountRisk";
 
 export const riskAdminRouter = Router();
 riskAdminRouter.use(requireAdmin);
@@ -27,21 +27,29 @@ const QUEUE_SELECT = {
   riskReviewedAt: true,
 } as const;
 
-/** Cola: retenidos sin revisar primero; con ?all=1 también los ya revisados y los de riesgo medio. */
+/**
+ * Cola: sospechosos sin revisar (puntaje alto, siguen publicados) y
+ * retenidos esperando verificación. Con ?all=1, todos los perfiles nuevos
+ * con algo de riesgo en 30 días, revisados o no.
+ */
+const PENDING_WHERE = {
+  deletedAt: null,
+  riskReviewedAt: null,
+  OR: [{ riskScore: { gte: RISK_FLAG_SCORE } }, { riskHoldAt: { not: null } }],
+};
+
 riskAdminRouter.get(
   "/risk/queue",
   asyncHandler(async (req, res) => {
     const all = req.query.all === "1";
     const since = new Date(Date.now() - 30 * 86400_000);
     const users = await prisma.user.findMany({
-      where: all
-        ? { deletedAt: null, createdAt: { gte: since }, riskScore: { gte: 30 } }
-        : { deletedAt: null, riskHoldAt: { not: null }, riskReviewedAt: null },
-      orderBy: [{ riskHoldAt: "desc" }, { riskScore: "desc" }, { createdAt: "desc" }],
+      where: all ? { deletedAt: null, createdAt: { gte: since }, riskScore: { gte: 30 } } : PENDING_WHERE,
+      orderBy: [{ riskScore: "desc" }, { createdAt: "desc" }],
       select: QUEUE_SELECT,
       take: 200,
     });
-    const pending = await prisma.user.count({ where: { deletedAt: null, riskHoldAt: { not: null }, riskReviewedAt: null } });
+    const pending = await prisma.user.count({ where: PENDING_WHERE });
     res.json({ users, pending });
   }),
 );
@@ -58,9 +66,9 @@ riskAdminRouter.get(
 
 /**
  * Revisión del equipo:
- *  - "approve": es real → se publica y no se vuelve a retener sola.
- *  - "block": se mantiene oculta (queda revisada).
- *  - "block_linked": la oculta a ella y a todas sus cuentas vinculadas por aparato o correo.
+ *  - "approve": es real → sale de la cola; si estaba retenida se libera y publica.
+ *  - "block": se retiene (oculta, debe verificarse, le llega el correo).
+ *  - "block_linked": lo mismo para ella y sus cuentas vinculadas por aparato o correo.
  */
 riskAdminRouter.post(
   "/risk/users/:id/review",
@@ -68,13 +76,20 @@ riskAdminRouter.post(
     const action = String(req.body?.action || "");
     const id = req.params.id;
     const adminId = req.session.userId!;
-    const user = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true } });
+    const user = await prisma.user.findUnique({ where: { id }, select: { id: true, username: true, riskHoldAt: true } });
     if (!user) return res.status(404).json({ error: "NOT_FOUND" });
     const now = new Date();
 
     if (action === "approve") {
-      await prisma.user.update({ where: { id }, data: { isActive: true, riskHoldAt: null, riskReviewedAt: now } });
-      await prisma.adminUserNote.create({ data: { userId: id, authorId: adminId, source: "panel", text: "Riesgo revisado: aprobada y publicada." } });
+      // Sólo se publica si estaba retenida: si la profesional se había apagado
+      // ella misma, se respeta.
+      await prisma.user.update({
+        where: { id },
+        data: user.riskHoldAt ? { isActive: true, riskHoldAt: null, riskReviewedAt: now } : { riskReviewedAt: now },
+      });
+      await prisma.adminUserNote.create({
+        data: { userId: id, authorId: adminId, source: "panel", text: user.riskHoldAt ? "Riesgo revisado: es real, liberada y publicada." : "Riesgo revisado: es real." },
+      });
       return res.json({ ok: true, updated: [user.username] });
     }
 
@@ -87,7 +102,7 @@ riskAdminRouter.post(
       const targets = await prisma.user.findMany({ where: { id: { in: ids }, role: "USER" }, select: { id: true, username: true } });
       // Quedan ocultas y, al entrar, se les pide verificarse (con correo).
       for (const t of targets) {
-        await holdAccount(t.id, { reviewed: true, reason: "Bloqueada por el equipo" });
+        await holdAccount(t.id, { reviewed: true, reason: "Retenida por el equipo" });
       }
       const names = targets.map((t) => `@${t.username}`).join(", ");
       await prisma.adminUserNote.createMany({
@@ -97,8 +112,8 @@ riskAdminRouter.post(
           source: "panel",
           text:
             action === "block_linked"
-              ? `Riesgo revisado: bloqueada junto con sus cuentas vinculadas (${names}).`
-              : "Riesgo revisado: se mantiene bloqueada.",
+              ? `Riesgo revisado: retenida junto con sus cuentas vinculadas (${names}).`
+              : "Riesgo revisado: retenida, debe verificarse.",
         })),
       });
       return res.json({ ok: true, updated: targets.map((t) => t.username) });
