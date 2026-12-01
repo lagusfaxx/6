@@ -34,7 +34,7 @@ import {
 import { safeUploadFilename } from "../lib/uploadFilename";
 import { parseServiceCategories, primaryFromServiceCategories } from "../lib/serviceCategories";
 import { findUserWithPhone } from "../profile/phoneChange";
-import { deviceLimitReached, recordAccountSignal, visitorIdFromRequest } from "../risk/accountRisk";
+import { recordAccountSignal, visitorIdFromRequest } from "../risk/accountRisk";
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -208,14 +208,6 @@ authRouter.post(
         error: "EMAIL_IN_USE",
         message: "Este correo ya está registrado.",
       });
-
-    // Tope de perfiles por aparato (ver risk/accountRisk.ts).
-    if (
-      (profileType === "PROFESSIONAL" || profileType === "CREATOR") &&
-      (await deviceLimitReached(visitorIdFromRequest(req, payload.visitorId)))
-    ) {
-      return res.status(403).json({ error: "DEVICE_LIMIT", message: "Desde este teléfono ya se crearon 2 perfiles. Si necesitas otro, escríbenos y lo revisamos." });
-    }
 
     // Enforce email verification on the backend. The /verify-code endpoint
     // stores a short-lived verified marker which we consume right before
@@ -605,11 +597,6 @@ authRouter.post(
     } = parsed.data;
 
     const email = rawEmail.toLowerCase().trim();
-
-    // Tope de perfiles por aparato (ver risk/accountRisk.ts).
-    if (await deviceLimitReached(visitorIdFromRequest(req, b.visitorId))) {
-      return res.status(403).json({ error: "DEVICE_LIMIT", message: "Desde este teléfono ya se crearon 2 perfiles. Si necesitas otro, escríbenos y lo revisamos." });
-    }
 
     // Parse tags from JSON strings
     let profileTags: string[] = [];

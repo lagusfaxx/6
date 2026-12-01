@@ -18,8 +18,9 @@
  * Se libera cuando pasa la verificación facial o el equipo lo aprueba.
  *
  * La IP nunca se guarda: sólo un HMAC con la clave de sesión del servidor.
- * Nada de esto bloquea el registro salvo el tope por aparato (ver
- * `deviceLimitReached`). Ningún error de aquí rompe un registro o una visita.
+ * Nada de esto bloquea el registro ni oculta perfiles por sí solo: detecta
+ * y avisa, y el equipo decide. Ningún error de aquí rompe un registro o una
+ * visita.
  */
 import crypto from "node:crypto";
 import type { Request } from "express";
@@ -31,7 +32,7 @@ import { sendAccountHoldEmail } from "../lib/notificationEmail";
 
 /** Desde este puntaje el perfil se marca como sospechoso (aviso al equipo, no se oculta). */
 export const RISK_FLAG_SCORE = 60;
-/** Perfiles que puede crear un mismo aparato antes de que se frene el siguiente. */
+/** Con este número de otros perfiles en el mismo aparato, el puntaje sube a 100 (sólo aviso). */
 export const MAX_PROFILES_PER_DEVICE = 2;
 /** Sólo se evalúan cuentas recientes: las antiguas ya pasaron por el equipo. */
 const EVALUATE_DAYS = 14;
@@ -220,23 +221,6 @@ async function profilesAmong(ids: Iterable<string>) {
     where: { id: { in: list }, deletedAt: null, role: "USER", profileType: { in: [...RISK_PROFILE_TYPES] } },
     select: LINK_USER_SELECT,
   });
-}
-
-/**
- * ¿Este aparato ya creó el máximo de perfiles? Se usa antes de crear la
- * cuenta en los registros que mandan el id del navegador.
- */
-export async function deviceLimitReached(visitorId: string | null): Promise<boolean> {
-  if (!visitorId) return false;
-  try {
-    const team = await teamVisitorIds([visitorId]);
-    if (team.has(visitorId)) return false;
-    const profiles = await profilesAmong(await usersOnDevices([visitorId], null));
-    return profiles.length >= MAX_PROFILES_PER_DEVICE;
-  } catch (err) {
-    console.error("[risk] device limit check failed", (err as Error)?.message || err);
-    return false;
-  }
 }
 
 /* ── Texto y correo ─────────────────────────────────────────────────────── */
