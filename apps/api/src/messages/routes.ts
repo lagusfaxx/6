@@ -141,7 +141,8 @@ messagesRouter.get("/messages/:userId", requireAuth, asyncHandler(async (req, re
       avatarUrl: true,
       profileType: true,
       city: true,
-      quickReplies: true
+      quickReplies: true,
+      riskHoldAt: true
     }
   });
   if (!otherUser) return res.status(404).json({ error: "USER_NOT_FOUND" });
@@ -171,11 +172,14 @@ messagesRouter.get("/messages/:userId", requireAuth, asyncHandler(async (req, re
   });
   // Preguntas rápidas que el cliente puede tocar (sólo las que la
   // profesional respondió; las respuestas llegan como mensajes al tocarlas).
-  const { quickReplies, ...otherPublic } = otherUser;
+  const { quickReplies, riskHoldAt, ...otherPublic } = otherUser;
+  // Retenida por actividad sospechosa: el cliente ve un aviso en el chat y
+  // no se le ofrecen las preguntas rápidas (ver risk/accountRisk.ts).
+  const accountHold = Boolean(riskHoldAt);
   return res.json({
     messages,
-    other: otherPublic,
-    quickReplies: otherUser.profileType === "PROFESSIONAL" ? quickReplyTopicsFor(quickReplies) : []
+    other: { ...otherPublic, accountHold },
+    quickReplies: otherUser.profileType === "PROFESSIONAL" && !accountHold ? quickReplyTopicsFor(quickReplies) : []
   });
 }));
 

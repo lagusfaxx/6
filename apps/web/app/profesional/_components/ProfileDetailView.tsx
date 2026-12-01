@@ -59,6 +59,7 @@ import VerifiedBand from "../../../components/VerifiedBand";
 import WhatsAppIcon from "../../../components/icons/WhatsAppIcon";
 import AdSlot from "../../../components/ads/AdSlot";
 import FlashBadge from "../../../components/FlashBadge";
+import HeldProfileWarning, { type HeldProfile } from "../../../components/HeldProfileWarning";
 
 type GalleryItem = { url: string; type: "IMAGE" | "VIDEO" };
 
@@ -356,6 +357,8 @@ export default function ProfileDetailView({
   /* Perfil sin plan vigente (tarjeta en gris del directorio): la ficha queda
      bloqueada y sólo se muestran el nombre y la foto, en gris. */
   const [lockedProfile, setLockedProfile] = useState<LockedProfile | null>(null);
+  /* Retenido por actividad sospechosa: advertencia para el cliente. */
+  const [heldProfile, setHeldProfile] = useState<HeldProfile | null>(null);
   /* La barra de contacto se monta en <body>: dentro del contenedor con
      overflow-x-hidden, iOS la arrastraba con el scroll y quedaba flotando a
      media pantalla. */
@@ -444,8 +447,11 @@ export default function ProfileDetailView({
           err instanceof ApiHttpError &&
           [403, 404].includes(err.status)
         ) {
+          const held = err.body?.reason === "ACCOUNT_HOLD" ? err.body?.locked : null;
           const locked = err.body?.reason === "PLAN_INACTIVE" ? err.body?.locked : null;
-          if (locked?.id) {
+          if (held?.id) {
+            setHeldProfile(held as HeldProfile);
+          } else if (locked?.id) {
             setLockedProfile(locked as LockedProfile);
             // El intento queda registrado: es la métrica que se le muestra a
             // la profesional para que active su plan.
@@ -772,6 +778,9 @@ export default function ProfileDetailView({
         <SkeletonCard className="h-64 rounded-3xl" />
       </div>
     );
+  }
+  if (heldProfile) {
+    return <HeldProfileWarning profile={heldProfile} />;
   }
   if (lockedProfile) {
     return <LockedProfileView profile={lockedProfile} />;

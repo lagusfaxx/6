@@ -94,6 +94,26 @@ export async function fetchProfileByUsername(username: string): Promise<ProfileR
   return normalize(fallback?.profile ?? fallback ?? null);
 }
 
+/**
+ * Perfil retenido por actividad sospechosa: la API responde 404 con
+ * reason "ACCOUNT_HOLD" y sólo nombre/foto, para mostrar una advertencia.
+ */
+export async function fetchHeldProfileByUsername(
+  username: string,
+): Promise<{ id: string; username: string; displayName: string; avatarUrl: string | null; city?: string | null } | null> {
+  try {
+    const res = await fetch(`${apiBase()}/professionals/by-username/${encodeURIComponent(username)}`, {
+      next: { revalidate: 300 },
+      headers: { Accept: "application/json" },
+    });
+    if (res.status !== 404) return null;
+    const body = await res.json().catch(() => null);
+    return body?.reason === "ACCOUNT_HOLD" && body?.locked?.id ? body.locked : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Resuelve un perfil por id (ruta legacy /profesional/{id}). */
 export async function fetchProfileById(id: string): Promise<ProfileRecord | null> {
   const data = await fetchJson(`/professionals/${encodeURIComponent(id)}`);
