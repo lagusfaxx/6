@@ -791,6 +791,21 @@ async function weeklyStatsReportTick() {
 
 /* ─── Main tick: runs all checks independently ─── */
 
+/**
+ * Compras de tokens con Flow que se empezaron y nunca se pagaron (la persona
+ * cerró el pago, o eran pruebas): quedaban PENDIENTES para siempre, sumaban
+ * al contador de "depósitos pendientes" del admin y no se podían rechazar
+ * (Flow es automático). Pasados 2 días el pago ya no puede llegar: se cierran.
+ */
+async function tickStaleFlowDeposits() {
+  const cutoff = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
+  const { count } = await prisma.tokenDeposit.updateMany({
+    where: { method: "FLOW", status: "PENDING", createdAt: { lt: cutoff } },
+    data: { status: "REJECTED", reviewedAt: new Date(), rejectReason: "Pago con Flow no completado" },
+  });
+  if (count) console.log(`[worker] ${count} Flow deposits closed (never paid)`);
+}
+
 async function tick() {
   if (tickRunning) {
     console.log("[worker] tick already running, skipping");
@@ -803,6 +818,7 @@ async function tick() {
     // Each task runs independently — one failure doesn't block others
     const tasks = [
       { name: "membershipExpiry", fn: tickMembershipExpiry },
+      { name: "staleFlowDeposits", fn: tickStaleFlowDeposits },
       { name: "billingNotices", fn: tickBillingNotices },
       { name: "trialEnding", fn: tickTrialEnding },
       { name: "planOffNotices", fn: tickPlanOffNotices },

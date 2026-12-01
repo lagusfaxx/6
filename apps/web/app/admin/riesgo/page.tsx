@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Ban, Check, ChevronDown, Link2, Loader2, ShieldAlert, ShieldCheck, Users } from "lucide-react";
+import { ArrowLeft, Ban, Check, ChevronDown, Link2, Loader2, Search, ShieldAlert, ShieldCheck, Users } from "lucide-react";
 import useMe from "../../../hooks/useMe";
 import { canOpenAdmin } from "../../../lib/adminAccess";
 import { apiFetch } from "../../../lib/api";
@@ -29,6 +29,18 @@ type RiskUser = {
   riskReasons: string[];
   riskHoldAt: string | null;
   riskReviewedAt: string | null;
+};
+
+type SearchUser = {
+  id: string;
+  username: string;
+  displayName: string | null;
+  email: string;
+  avatarUrl: string | null;
+  city: string | null;
+  isActive: boolean;
+  createdAt: string;
+  riskHoldAt: string | null;
 };
 
 type Linked = {
@@ -141,28 +153,45 @@ export default function AdminRiskPage() {
     return () => clearTimeout(t);
   }, [success]);
 
-  const [holdName, setHoldName] = useState("");
-  const [holding, setHolding] = useState(false);
+  /* Retener a mano: se busca por correo, usuario, nombre, teléfono o enlace
+     y se elige la cuenta viendo su foto (los nombres se repiten). */
+  const [holdQuery, setHoldQuery] = useState("");
+  const [found, setFound] = useState<SearchUser[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [holdingId, setHoldingId] = useState<string | null>(null);
 
-  async function holdByUsername(e: React.FormEvent) {
+  async function searchAccounts(e: React.FormEvent) {
     e.preventDefault();
-    const name = holdName.trim();
-    if (!name) return;
-    if (!window.confirm(`¿Retener a @${name.replace(/^@/, "")}? Su perfil se oculta y al entrar se le pedirá verificarse (le llega un correo).`)) return;
-    setHolding(true);
+    const q = holdQuery.trim();
+    if (q.length < 2) return;
+    setSearching(true);
+    setError(null);
+    try {
+      const res = await apiFetch<{ users: SearchUser[] }>(`/admin/risk/search?q=${encodeURIComponent(q)}`);
+      setFound(res.users ?? []);
+    } catch (err: any) {
+      setError(err?.body?.message || "No se pudo buscar.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function holdUser(u: SearchUser) {
+    if (!window.confirm(`¿Retener a ${u.displayName || u.username} (@${u.username})? Su perfil se oculta, al entrar se le pide verificarse y le llega un correo.`)) return;
+    setHoldingId(u.id);
     setError(null);
     try {
       const res = await apiFetch<{ username: string; alreadyHeld: boolean }>("/admin/risk/hold", {
         method: "POST",
-        body: JSON.stringify({ username: name }),
+        body: JSON.stringify({ userId: u.id }),
       });
       setSuccess(res.alreadyHeld ? `@${res.username} ya estaba retenida.` : `@${res.username} retenida. Se le envió el correo para verificarse.`);
-      setHoldName("");
+      setFound((list) => list?.map((x) => (x.id === u.id ? { ...x, riskHoldAt: new Date().toISOString(), isActive: false } : x)) ?? null);
       load();
     } catch (err: any) {
       setError(err?.body?.message || "No se pudo retener.");
     } finally {
-      setHolding(false);
+      setHoldingId(null);
     }
   }
 
@@ -232,21 +261,64 @@ export default function AdminRiskPage() {
         ))}
       </div>
 
-      <form onSubmit={holdByUsername} className="mt-4 flex gap-2">
+      <form onSubmit={searchAccounts} className="mt-4 flex gap-2">
         <input
-          value={holdName}
-          onChange={(e) => setHoldName(e.target.value)}
-          placeholder="Retener cuenta por usuario (ej. @katherine)"
-          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs outline-none transition placeholder:text-white/30 focus:border-fuchsia-500/30"
+          value={holdQuery}
+          onChange={(e) => setHoldQuery(e.target.value)}
+          placeholder="Retener cuenta: correo, usuario, nombre, teléfono o link"
+          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2.5 text-sm outline-none transition placeholder:text-white/30 focus:border-fuchsia-500/30"
         />
         <button
           type="submit"
-          disabled={holding || !holdName.trim()}
-          className="flex shrink-0 items-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+          disabled={searching || holdQuery.trim().length < 2}
+          className="flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-xs font-semibold text-white/80 transition hover:bg-white/[0.1] disabled:opacity-50"
         >
-          {holding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />} Retener
+          {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />} Buscar
         </button>
       </form>
+
+      {found && (
+        <div className="mt-2 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-2">
+          {found.length === 0 ? (
+            <p className="px-2 py-3 text-center text-xs text-white/45">No encontramos ninguna cuenta con eso.</p>
+          ) : (
+            <ul className="divide-y divide-white/[0.05]">
+              {found.map((u) => (
+                <li key={u.id} className="flex items-center gap-3 px-2 py-2.5">
+                  <Avatar src={u.avatarUrl} alt={u.displayName || u.username} size={56} />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+                      <Link href={`/profesional/${u.id}`} target="_blank" className="truncate hover:underline">
+                        {u.displayName || u.username}
+                      </Link>
+                      {u.riskHoldAt ? (
+                        <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-normal text-red-300">Retenida</span>
+                      ) : !u.isActive ? (
+                        <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-normal text-white/50">Oculta</span>
+                      ) : null}
+                    </p>
+                    <p className="truncate text-[11px] text-white/45">
+                      @{u.username} · {u.email}
+                    </p>
+                    <p className="text-[11px] text-white/35">
+                      {u.city ? `${u.city} · ` : ""}registrada {fmtDate(u.createdAt)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => holdUser(u)}
+                    disabled={Boolean(u.riskHoldAt) || holdingId === u.id}
+                    className="flex shrink-0 items-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-40"
+                  >
+                    {holdingId === u.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
+                    {u.riskHoldAt ? "Retenida" : "Retener"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {error && <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</div>}
       {success && (
