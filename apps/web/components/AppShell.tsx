@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import dynamic from "next/dynamic";
 import Nav from "./Nav";
 import TopHeader from "./TopHeader";
@@ -11,6 +13,9 @@ import BackButton from "./BackButton";
 import { HOT_LANDINGS } from "../lib/hotLandings";
 
 const HOT_LANDING_PATHS = HOT_LANDINGS.map((l) => `/${l.slug}`);
+
+/** Páginas del panel que no traen su propio botón para volver al inicio del panel. */
+const ADMIN_PAGES_WITHOUT_BACK = ["/admin/anuncios", "/admin/deposits", "/admin/marketplace", "/admin/pricing", "/admin/verifications", "/admin/withdrawals"];
 import { ForumNotificationProvider } from "./ForumNotifications";
 import { ChatNotificationProvider } from "./ChatNotifications";
 import { usePageViewTracker } from "../hooks/useAnalytics";
@@ -173,6 +178,27 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         {deferredReady && <PresenceHeartbeat />}
         {children}
         {trialNudge}
+      </div>
+    );
+  }
+
+  /* Panel de administración: pantalla propia, sin la cabecera, la barra de
+     abajo ni el botón flotante del sitio (en el teléfono tapaban el título y
+     el contenido). Las pocas páginas del panel sin botón propio para volver
+     reciben una barra mínima "← Panel". */
+  if (pathname.startsWith("/admin")) {
+    const needsBar = pathname !== "/admin" && ADMIN_PAGES_WITHOUT_BACK.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+    return (
+      <div style={iosTextSizeFix} className="min-h-[100svh] w-full bg-[#0a0b14] text-white">
+        <ScrollToTop />
+        {needsBar && (
+          <div className="sticky top-0 z-30 flex h-11 items-center border-b border-white/[0.06] bg-[#0a0b14]/90 px-3 backdrop-blur-xl">
+            <Link href="/admin" className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-white/70 hover:bg-white/[0.06]">
+              <ArrowLeft className="h-4 w-4" /> Panel
+            </Link>
+          </div>
+        )}
+        {children}
       </div>
     );
   }

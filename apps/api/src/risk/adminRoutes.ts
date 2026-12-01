@@ -124,19 +124,61 @@ riskAdminRouter.post(
 );
 
 /**
- * Retener una cuenta a mano por su usuario (o id): queda oculta y al entrar
- * se le pide la verificación facial (se le avisa por correo).
+ * Buscar la cuenta a retener: por correo, usuario, nombre, teléfono o pegando
+ * el enlace del perfil (/escort/<usuario>, /profesional/<id>). Devuelve hasta
+ * 12 coincidencias con foto, para elegir la correcta (los nombres se repiten).
+ */
+riskAdminRouter.get(
+  "/risk/search",
+  asyncHandler(async (req, res) => {
+    let q = String(req.query.q || "").trim();
+    if (q.length < 2) return res.json({ users: [] });
+    // Enlace del perfil: nos quedamos con el último tramo (usuario o id).
+    const link = /uzeed\.cl\/(?:escort|masajista|profesional|perfil)\/([^/?#\s]+)/i.exec(q);
+    if (link) q = decodeURIComponent(link[1]);
+    q = q.replace(/^@/, "");
+    const digits = q.replace(/\D/g, "");
+    const isId = /^[0-9a-f-]{36}$/i.test(q);
+    const or: any[] = [
+      { email: { equals: q, mode: "insensitive" } },
+      { username: { equals: q, mode: "insensitive" } },
+      ...(isId ? [{ id: q }] : []),
+      ...(q.includes("@") ? [] : [
+        { email: { contains: q, mode: "insensitive" } },
+        { username: { contains: q, mode: "insensitive" } },
+        { displayName: { contains: q, mode: "insensitive" } },
+      ]),
+      ...(digits.length >= 6 ? [{ phone: { contains: digits.slice(-8) } }] : []),
+    ];
+    const users = await prisma.user.findMany({
+      where: { OR: or, role: "USER", deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      take: 12,
+      select: {
+        id: true, username: true, displayName: true, email: true, avatarUrl: true, city: true,
+        profileType: true, isActive: true, createdAt: true, riskHoldAt: true, riskScore: true,
+      },
+    });
+    res.json({ users });
+  }),
+);
+
+/**
+ * Retener una cuenta a mano (por id, elegida desde la búsqueda; o por
+ * usuario): queda oculta y al entrar se le pide la verificación facial (se
+ * le avisa por correo).
  */
 riskAdminRouter.post(
   "/risk/hold",
   asyncHandler(async (req, res) => {
+    const id = String(req.body?.userId || "").trim();
     const raw = String(req.body?.username || "").trim().replace(/^@/, "");
-    if (!raw) return res.status(400).json({ error: "VALIDATION", message: "Escribe el usuario." });
+    if (!id && !raw) return res.status(400).json({ error: "VALIDATION", message: "Elige la cuenta." });
     const user = await prisma.user.findFirst({
-      where: { OR: [{ username: raw }, ...(/^[0-9a-f-]{36}$/i.test(raw) ? [{ id: raw }] : [])] },
+      where: /^[0-9a-f-]{36}$/i.test(id) ? { id } : { username: raw },
       select: { id: true, username: true, role: true },
     });
-    if (!user) return res.status(404).json({ error: "NOT_FOUND", message: "No existe ese usuario." });
+    if (!user) return res.status(404).json({ error: "NOT_FOUND", message: "No existe esa cuenta." });
     if (user.role !== "USER") return res.status(400).json({ error: "VALIDATION", message: "No se puede retener una cuenta del equipo." });
     const reason = String(req.body?.reason || "").trim().slice(0, 200) || "Retenida manualmente por el equipo";
     const newly = await holdAccount(user.id, { reviewed: true, reason });

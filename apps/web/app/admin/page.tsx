@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import LiveVisitors from "../../components/admin/LiveVisitors";
 import { useEffect, useMemo, useState } from "react";
 import {
   canExportData,
@@ -209,6 +210,44 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hours / 24)}d`;
 }
 
+/** Menú del panel en el teléfono: 8 accesos a la vista y el resto al tocar "Ver todo". */
+function MobileAdminMenu({ items, badges }: { items: { href: string; label: string; icon: any }[]; badges: Record<string, number> }) {
+  const [open, setOpen] = useState(false);
+  const FIRST = ["/admin/estadisticas", "/admin/verification", "/admin/profiles", "/admin/riesgo", "/admin/deposits", "/admin/cobros", "/admin/anuncios"];
+  const rank = (h: string) => (FIRST.includes(h) ? FIRST.indexOf(h) : FIRST.length);
+  const sorted = [...items].sort((a, b) => rank(a.href) - rank(b.href));
+  const shown = open ? sorted : sorted.slice(0, 7);
+  return (
+    <div className="lg:hidden">
+      <div className="grid grid-cols-4 gap-2">
+        {shown.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="relative flex flex-col items-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-1 py-2.5 text-center text-[10.5px] leading-tight text-white/65 active:bg-white/[0.06]"
+          >
+            <item.icon className="h-4 w-4 text-fuchsia-300/80" />
+            <span className="line-clamp-2">{item.label}</span>
+            {badges[item.href] > 0 && (
+              <span className="absolute right-1 top-1 min-w-[18px] rounded-full bg-amber-500 px-1 text-[10px] font-bold text-black">{badges[item.href]}</span>
+            )}
+          </Link>
+        ))}
+        {items.length > 7 && (
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.025] px-1 py-2.5 text-[10.5px] text-white/50"
+          >
+            <LayoutGrid className="h-4 w-4" />
+            {open ? "Menos" : "Ver todo"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function AdminIndex() {
   const { me, loading } = useMe();
   const user = me?.user ?? null;
@@ -410,19 +449,18 @@ export default function AdminIndex() {
           </header>
 
           <div className="px-4 sm:px-6 py-5 space-y-6">
-            {/* ── Mobile nav (horizontal scroll) ── */}
-            <div className="flex gap-2 overflow-x-auto pb-1 lg:hidden scrollbar-thin">
-              {navItems.filter((n) => n.href !== "/admin").map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px] text-white/50 hover:bg-white/[0.05] hover:text-white/70 transition-all"
-                >
-                  <item.icon className="h-3 w-3" />
-                  {item.label}
-                </Link>
-              ))}
-            </div>
+            {/* ── Menú en el teléfono: grilla de accesos (la tira lateral obligaba a
+                 deslizar entre más de 20 botones). Los más usados primero. ── */}
+            <MobileAdminMenu items={navItems.filter((n) => n.href !== "/admin")} badges={{
+              "/admin/verification": metrics.pendingVerifications,
+              "/admin/deposits": metrics.pendingDeposits,
+              "/admin/withdrawals": metrics.pendingWithdrawals,
+            }} />
+
+            {/* ── En vivo ── */}
+            <Link href="/admin/estadisticas" className="block">
+              <LiveVisitors compact />
+            </Link>
 
             {isTeam && (
               <div className="flex items-start gap-2.5 rounded-xl border border-cyan-500/20 bg-cyan-500/[0.07] px-4 py-3">
@@ -455,7 +493,7 @@ export default function AdminIndex() {
             )}
 
             {/* ── KPI Cards ── */}
-            <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid gap-2 grid-cols-3 sm:gap-3 lg:grid-cols-5">
               <KPICard icon={Users} label="Usuarios activos" value={metrics.activeUsersToday} accent="fuchsia" />
               <KPICard icon={UserCheck} label="Verificaciones" value={metrics.pendingVerifications} accent="amber" badge="pendiente" />
               <KPICard icon={ArrowDownToLine} label="Depositos" value={metrics.pendingDeposits} accent="emerald" badge="pendiente" />
@@ -761,15 +799,15 @@ function KPICard({ icon: Icon, label, value, accent, badge }: {
   const c = colors[accent] || colors.fuchsia;
 
   return (
-    <div className={`rounded-xl border ${c.bg} p-3 sm:p-4`}>
-      <div className="flex items-center justify-between mb-2">
-        <Icon className={`h-4 w-4 ${c.icon}`} />
+    <div className={`rounded-xl border ${c.bg} p-2.5 sm:p-4 ${value === 0 && badge ? "opacity-60" : ""}`}>
+      <div className="flex items-center justify-between mb-1 sm:mb-2">
+        <Icon className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${c.icon}`} />
         {badge && value > 0 && (
           <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${c.text} bg-white/[0.06]`}>{badge}</span>
         )}
       </div>
-      <p className="text-xl sm:text-2xl font-bold">{value}</p>
-      <p className="text-[11px] text-white/40 mt-0.5">{label}</p>
+      <p className="text-lg sm:text-2xl font-bold leading-tight">{value}</p>
+      <p className="text-[10.5px] sm:text-[11px] text-white/40 mt-0.5 leading-tight">{label}</p>
     </div>
   );
 }

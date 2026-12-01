@@ -123,7 +123,8 @@ adminRouter.get(
           profileType: { in: ["PROFESSIONAL", "ESTABLISHMENT", "SHOP"] },
         },
       }),
-      prisma.tokenDeposit.count({ where: { status: "PENDING" } }),
+      // Sólo transferencias: Flow se aprueba solo (y no se puede revisar a mano).
+    prisma.tokenDeposit.count({ where: { status: "PENDING", method: "TRANSFER" } }),
       prisma.withdrawalRequest.count({ where: { status: "PENDING" } }),
       Promise.resolve(0),
       prisma.tokenDeposit.findMany({

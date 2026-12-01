@@ -311,7 +311,7 @@ export function registerBusinessTools(server: McpServer, ctx: McpContext) {
           }),
         ),
         q(
-          prisma.tokenDeposit.count({ where: { status: "PENDING" } }),
+          prisma.tokenDeposit.count({ where: { status: "PENDING", method: "TRANSFER" } }),
           prisma.tokenDeposit.findMany({
             where: { status: "PENDING" },
             orderBy: asc,
