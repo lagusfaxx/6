@@ -20,6 +20,7 @@ import { seedCategories } from "./client/seedCategories";
 import { runStoriesTtlExtensionOnce } from "./stories/boot";
 import { feedRouter } from "./feed/routes";
 import { adminRouter } from "./admin/routes";
+import { riskAdminRouter } from "./risk/adminRoutes";
 import { adminExportsRouter } from "./admin/exports";
 import { adminOverviewRouter } from "./admin/overview";
 import { adminTeamRouter } from "./admin/team";
@@ -148,7 +149,7 @@ const corsOptions: CorsOptions = {
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Request-Id", "x-2fa-code"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "X-Request-Id", "x-2fa-code", "X-Uzeed-Vid"],
   exposedHeaders: ["X-Request-Id"]
 };
 
@@ -279,6 +280,7 @@ app.use("/admin", adminRouter);
 app.use("/admin", adminOverviewRouter);
 app.use("/admin", adminExportsRouter);
 app.use("/admin", adminTeamRouter);
+app.use("/admin", riskAdminRouter);
 app.use("/", adminTokensRouter);
 app.use("/", plansRouter);
 app.use("/", profileRouter);

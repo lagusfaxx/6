@@ -358,6 +358,9 @@ faceVerificationRouter.post(
           isVerified: true,
           verifiedAt: new Date(),
           isActive: true,
+          // Pasar la verificación facial libera una retención por riesgo.
+          riskHoldAt: null,
+          riskReviewedAt: new Date(),
         },
       }),
       prisma.faceVerification.update({

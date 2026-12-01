@@ -51,6 +51,20 @@ prisma.$use(async (params, next) => {
       }
     }
   }
+  /* Perfil retenido por riesgo (ver risk/accountRisk.ts): no se vuelve a
+     publicar solo (guardar la ficha, el interruptor de la profesional, el
+     worker...). Para liberarlo hay que mandar `riskHoldAt: null` junto con
+     `isActive: true`, como hacen el panel y la verificación facial. */
+  if (params.model === "User" && (params.action === "update" || params.action === "updateMany")) {
+    const data = params.args?.data;
+    const activating = data && typeof data === "object" && (data.isActive === true || data.isActive?.set === true);
+    if (activating && !("riskHoldAt" in data) && params.args?.where) {
+      const held = await prisma.user
+        .count({ where: { AND: [params.args.where, { riskHoldAt: { not: null } }] } })
+        .catch(() => 0);
+      if (held > 0) delete data.isActive;
+    }
+  }
   if (params.model === "User" && (params.action === "update" || params.action === "updateMany")) {
     const data = params.args?.data;
     if (data && typeof data === "object") {

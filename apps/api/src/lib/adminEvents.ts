@@ -13,7 +13,8 @@ export type AdminEventType =
   | "face_verification_submitted"
   | "mcp_authorized"
   | "stats_alert"
-  | "whatsapp_prospect_replied";
+  | "whatsapp_prospect_replied"
+  | "account_risk_hold";
 
 type AdminEventInput = {
   type: AdminEventType;
@@ -71,6 +72,11 @@ const ADMIN_EVENT_CONFIG: Record<
     title: "Claude autorizado en el panel",
     body: "Se conectó Claude (MCP) con una cuenta del equipo. Si no fuiste tú, revoca el acceso.",
     url: "/admin",
+  },
+  account_risk_hold: {
+    title: "Perfil retenido por riesgo",
+    body: "Un perfil nuevo parece falso o creado en serie (mismo aparato, correo o texto que otros). Quedó oculto hasta que lo revises.",
+    url: "/admin/riesgo",
   },
   face_verification_submitted: {
     title: "Verificación facial recibida",
