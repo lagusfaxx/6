@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../db";
-import { BOT_UA_PATTERN, actorKeySql, profilePageSql, realActionSql, realPageViewSql, staffIdsSql, visitorKeySql } from "../lib/statsFilters";
+import { actorKeySql, botUaSql, profilePageSql, realActionSql, realPageViewSql, staffIdsSql, visitorKeySql } from "../lib/statsFilters";
 import { TZ } from "./helpers";
 
 /**
@@ -35,7 +35,7 @@ export async function trafficSummary({ from, to }: Range) {
     SELECT
       COUNT(*) FILTER (WHERE ${clean})::int AS visitas,
       COUNT(*)::int AS brutas,
-      COUNT(*) FILTER (WHERE pv."userAgent" ~* ${BOT_UA_PATTERN})::int AS bots,
+      COUNT(*) FILTER (WHERE ${botUaSql(Prisma.sql`pv."userAgent"`)})::int AS bots,
       COUNT(*) FILTER (WHERE pv."userId" IN ${staffIdsSql()})::int AS equipo,
       COUNT(*) FILTER (WHERE pv."path" LIKE '/admin%')::int AS panel,
       COUNT(DISTINCT ${visitorKeySql("pv")}) FILTER (WHERE ${clean})::int AS visitantes,

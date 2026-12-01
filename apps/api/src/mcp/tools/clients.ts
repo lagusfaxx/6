@@ -6,6 +6,7 @@ import { staffIdsSql } from "../../lib/statsFilters";
 import { guarded, type McpContext } from "../audit";
 import { TZ, describePeriod, jsonResult, periodShape, resolvePeriod, type PeriodInput } from "../helpers";
 import { contactKeySql, describeFiltros, filtrosShape, pickFiltros, trafficCtes, withSegment, type Filtros } from "../stats/core";
+import { botUaSql } from "../../lib/statsFilters";
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const SECCIONES = ["base", "comportamiento", "favoritos", "retencion"] as const;
@@ -87,7 +88,7 @@ export function registerClientTools(server: McpServer, ctx: McpContext) {
         const rows = await prisma.$queryRaw<{ cohorte: string; visitantes: number; s1: number; s2: number; s4: number; s8: number }[]>`
           WITH first_seen AS (
             SELECT pv."visitorId" AS vid, MIN(pv."createdAt") AS first_at FROM "PageView" pv
-            WHERE pv."visitorId" IS NOT NULL AND pv."path" NOT LIKE '/admin%' AND (pv."userAgent" IS NULL OR pv."userAgent" !~* 'bot|crawl|spider|headless|lighthouse')
+            WHERE pv."visitorId" IS NOT NULL AND pv."path" NOT LIKE '/admin%' AND (pv."userAgent" IS NULL OR NOT ${botUaSql(Prisma.sql`pv."userAgent"`)})
               AND pv."createdAt" >= ${period.to}::timestamptz - interval '12 weeks' AND pv."createdAt" < ${period.to}
             GROUP BY 1
             HAVING MIN(pv."createdAt") >= ${period.to}::timestamptz - interval '12 weeks'

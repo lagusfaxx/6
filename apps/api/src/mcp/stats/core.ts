@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../db";
 import { foldText, matchRegion, normalizeCity, type GeoNormalized } from "../../lib/chileGeo";
-import { BOT_UA_PATTERN, profilePageSql, realUserSql, staffIdsSql } from "../../lib/statsFilters";
+import { botUaSql, profilePageSql, realUserSql, staffIdsSql } from "../../lib/statsFilters";
 import { PROFILE_TYPES, TIERS, TZ, chileMidnight, chileToday, deltaPct, type Period } from "../helpers";
 
 /**
@@ -171,8 +171,13 @@ export function hasTrafficFilters(f: Filtros): boolean {
 
 // ── Atribución de sesiones ────────────────────────────────────────────────
 
-const SEARCH_ENGINES = "google\\.|bing\\.|yahoo\\.|duckduckgo\\.|ecosia\\.|yandex\\.|baidu\\.";
-const SOCIAL = "instagram\\.|facebook\\.|fb\\.|tiktok\\.|twitter\\.|x\\.com|t\\.co/|telegram|t\\.me|whatsapp|reddit\\.|youtube\\.|youtu\\.be|threads\\.|snapchat\\.|pinterest\\.|linkedin\\.|discord";
+/* Como LIKE (texto simple) y no como regex sin mayúsculas: con ~60 mil
+   visitas al mes la regex tardaba varios segundos (ver botUaSql). */
+const SEARCH_ENGINES = ["google.", "bing.", "yahoo.", "duckduckgo.", "ecosia.", "yandex.", "baidu."].map((w) => `%${w}%`);
+const SOCIAL = [
+  "instagram.", "facebook.", "fb.", "tiktok.", "twitter.", "x.com", "t.co/", "telegram", "t.me", "whatsapp", "reddit.",
+  "youtube.", "youtu.be", "threads.", "snapchat.", "pinterest.", "linkedin.", "discord",
+].map((w) => `%${w}%`);
 
 /** Fuente de una vista (se aplica a la primera de la sesión). */
 export function sourceSql(alias = "pv"): Prisma.Sql {
@@ -181,9 +186,9 @@ export function sourceSql(alias = "pv"): Prisma.Sql {
     WHEN lower(COALESCE(${a}."utmMedium", '')) ~ '^(cpc|ppc|paid|ads|display|paid_social|paidsocial)$' OR lower(COALESCE(${a}."utmSource", '')) ~ 'ads$' THEN 'ads'
     WHEN ${a}."utmCampaign" IS NOT NULL OR ${a}."utmSource" IS NOT NULL THEN 'campana'
     WHEN ${a}."referrer" IS NULL OR ${a}."referrer" = '' THEN 'directo'
-    WHEN ${a}."referrer" ~* '^https?://([a-z0-9-]+[.])*uzeed[.]cl' THEN 'directo'
-    WHEN ${a}."referrer" ~* ${SEARCH_ENGINES} THEN 'organico'
-    WHEN ${a}."referrer" ~* ${SOCIAL} THEN 'redes'
+    WHEN lower(${a}."referrer") ~ '^https?://([a-z0-9-]+[.])*uzeed[.]cl' THEN 'directo'
+    WHEN lower(${a}."referrer") LIKE ANY (${SEARCH_ENGINES}::text[]) THEN 'organico'
+    WHEN lower(${a}."referrer") LIKE ANY (${SOCIAL}::text[]) THEN 'redes'
     ELSE 'referidos'
   END`;
 }
@@ -195,7 +200,7 @@ export const vkeySql = (alias = "pv") =>
 function realPv(alias = "pv"): Prisma.Sql {
   const a = Prisma.raw(`"${alias}"`);
   return Prisma.sql`(${a}."path" NOT LIKE '/admin%'
-    AND (${a}."userAgent" IS NULL OR ${a}."userAgent" !~* ${BOT_UA_PATTERN})
+    AND (${a}."userAgent" IS NULL OR NOT ${botUaSql(Prisma.sql`${a}."userAgent"`)})
     AND (${a}."userId" IS NULL OR ${a}."userId" NOT IN ${staffIdsSql()}))`;
 }
 

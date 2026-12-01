@@ -7,6 +7,7 @@ import { guarded, type McpContext } from "../audit";
 import { TZ, describePeriod, jsonResult, periodShape, resolvePeriod, type PeriodInput } from "../helpers";
 import { describeFiltros, filtrosShape, pickFiltros, profileSql, withSegment, type Filtros } from "../stats/core";
 import { profilePageSql } from "../../lib/statsFilters";
+import { botUaSql } from "../../lib/statsFilters";
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const MS_DAY = 24 * 60 * 60 * 1000;
@@ -22,7 +23,7 @@ async function exposureRows(range: { from: Date; to: Date }, f: Filtros) {
   const pf = await profileSql(f, "u");
   const dFrom = Prisma.sql`(${range.from}::timestamptz AT TIME ZONE ${TZ})::date`;
   const dTo = Prisma.sql`(${range.to}::timestamptz AT TIME ZONE ${TZ})::date`;
-  const real = Prisma.sql`pv."path" NOT LIKE '/admin%' AND (pv."userAgent" IS NULL OR pv."userAgent" !~* 'bot|crawl|spider|headless|lighthouse|python|curl')`;
+  const real = Prisma.sql`pv."path" NOT LIKE '/admin%' AND (pv."userAgent" IS NULL OR NOT ${botUaSql(Prisma.sql`pv."userAgent"`)})`;
   return prisma.$queryRaw<
     {
       id: string; username: string; displayName: string | null; city: string | null; tier: string | null; categoria: string | null;

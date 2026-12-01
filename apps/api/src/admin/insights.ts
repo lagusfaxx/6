@@ -99,11 +99,12 @@ async function visitsBlock({ from, to }: Range, byHour: boolean) {
       GROUP BY 1 ORDER BY 1`,
     // Fuente: la de la primera página de cada sesión.
     prisma.$queryRaw<{ fuente: string; sesiones: number }[]>`
-      WITH s AS (
-        SELECT DISTINCT ON (COALESCE(pv."sessionId", pv."id"::text)) ${sourceSql("pv")} AS fuente
+      WITH f AS (
+        SELECT DISTINCT ON (COALESCE(pv."sessionId", pv."id"::text))
+          pv."referrer", pv."utmSource", pv."utmMedium", pv."utmCampaign"
         FROM "PageView" pv WHERE pv."createdAt" >= ${from} AND pv."createdAt" < ${to} AND ${realPageViewSql("pv")}
         ORDER BY COALESCE(pv."sessionId", pv."id"::text), pv."createdAt"
-      ) SELECT fuente, COUNT(*)::int AS sesiones FROM s GROUP BY 1 ORDER BY 2 DESC`,
+      ) SELECT ${sourceSql("f")} AS fuente, COUNT(*)::int AS sesiones FROM f GROUP BY 1 ORDER BY 2 DESC`,
     prisma.$queryRaw<{ device: string; visitantes: number }[]>`
       SELECT COALESCE(pv."device", 'desktop') AS device, COUNT(DISTINCT ${visitorKeySql("pv")})::int AS visitantes
       FROM "PageView" pv WHERE pv."createdAt" >= ${from} AND pv."createdAt" < ${to} AND ${realPageViewSql("pv")}
@@ -204,9 +205,20 @@ function fill<T extends { t: Date }>(rows: T[], range: Range, byHour: boolean, k
 
 const PERIODS = ["hoy", "7d", "30d", "90d"] as const;
 
+/* Caché corta por periodo: abrir y volver a abrir la página no repite todas
+   las consultas. "Hoy" se refresca cada minuto; el resto cada 5. */
+const insightsCache = new Map<string, { at: number; body: unknown }>();
+const CACHE_MS: Record<string, number> = { hoy: 60_000, "7d": 300_000, "30d": 300_000, "90d": 300_000 };
+
 adminInsightsRouter.get(
   "/insights",
   asyncHandler(async (req, res) => {
+    const key = String(req.query.period || "7d");
+    const hit = insightsCache.get(key);
+    if (hit && Date.now() - hit.at < (CACHE_MS[key] ?? 300_000) && req.query.fresh !== "1") {
+      res.setHeader("Cache-Control", "no-store");
+      return res.json(hit.body);
+    }
     const periodo = (PERIODS as readonly string[]).includes(String(req.query.period)) ? (String(req.query.period) as (typeof PERIODS)[number]) : "7d";
     const p = resolvePeriod({ periodo });
     const cur = { from: p.from, to: p.to };
@@ -227,8 +239,7 @@ adminInsightsRouter.get(
     const cSeries = fill(c.series, cur, byHour, ["contactos"]);
     const sSeries = fill(s.series, cur, byHour, ["profesionales", "clientes"]);
 
-    res.setHeader("Cache-Control", "no-store");
-    res.json({
+    const body = {
       period: { key: periodo, label: p.label, from: p.from, to: p.to, inProgress: p.inProgress, previousLabel: p.previous.label },
       visits: {
         visitors: v.visitantes,
@@ -265,6 +276,9 @@ adminInsightsRouter.get(
         criteria:
           "Sin bots, sin el equipo y sin /admin. Visitantes = navegadores distintos. Contactos = clics a WhatsApp o teléfono, uno por persona, perfil y día. Registros sin perfiles cargados por el equipo.",
       },
-    });
+    };
+    insightsCache.set(periodo, { at: Date.now(), body });
+    res.setHeader("Cache-Control", "no-store");
+    res.json(body);
   }),
 );

@@ -24,6 +24,20 @@ export const BOT_UA_PATTERN =
   "preview|facebookexternalhit|embedly|whatsapp/|telegram|discord|skype|curl|wget|python|axios|node-fetch|" +
   "undici|go-http|java/|okhttp|postman|insomnia|scrapy|httpclient|libwww|phantom|selenium|puppeteer|playwright";
 
+/**
+ * El mismo filtro de bots para SQL, como "contiene alguna de estas palabras"
+ * (LIKE ANY) en vez de la expresión regular sin mayúsculas (`!~*`): Postgres
+ * evaluaba esa regex fila por fila y con ~60 mil visitas al mes una consulta
+ * pasaba de 20 s (las estadísticas del panel no cargaban). Con LIKE da el
+ * mismo resultado en ~0,4 s.
+ */
+const BOT_UA_LIKE: string[] = BOT_UA_PATTERN.split("|").map((w) => `%${w.toLowerCase()}%`);
+
+/** Condición SQL "este user agent es de un bot" (columna puede ser NULL → no es bot). */
+export function botUaSql(column: Prisma.Sql): Prisma.Sql {
+  return Prisma.sql`(lower(${column}) LIKE ANY (${BOT_UA_LIKE}::text[]))`;
+}
+
 export const TEST_EMAIL_SUFFIX = "@testseed.uzeed.cl";
 
 /** Subconsulta con los ids del equipo (para excluir su tráfico). */
@@ -36,7 +50,7 @@ export function realPageViewSql(alias = "pv"): Prisma.Sql {
   const a = Prisma.raw(`"${alias}"`);
   return Prisma.sql`(
     ${a}."path" NOT LIKE '/admin%'
-    AND (${a}."userAgent" IS NULL OR ${a}."userAgent" !~* ${BOT_UA_PATTERN})
+    AND (${a}."userAgent" IS NULL OR NOT ${botUaSql(Prisma.sql`${a}."userAgent"`)})
     AND (${a}."userId" IS NULL OR ${a}."userId" NOT IN ${staffIdsSql()})
   )`;
 }

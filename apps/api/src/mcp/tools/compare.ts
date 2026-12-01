@@ -17,6 +17,7 @@ import {
   type Filtros,
 } from "../stats/core";
 import { profilePageSql } from "../../lib/statsFilters";
+import { botUaSql } from "../../lib/statsFilters";
 
 const READ = { readOnlyHint: true, openWorldHint: false } as const;
 const MS_DAY = 24 * 60 * 60 * 1000;
@@ -35,7 +36,7 @@ async function profileMetrics(userId: string, range: { from: Date; to: Date }) {
     SELECT
       (SELECT COUNT(*) FROM "PageView" pv WHERE ${profilePageSql("pv")} AND split_part(pv."path", '/', 3) IN (${userId}, (SELECT "username" FROM "User" WHERE "id" = ${userId}::uuid))
         AND pv."createdAt" >= ${range.from} AND pv."createdAt" < ${range.to} AND pv."path" NOT LIKE '/admin%'
-        AND (pv."userAgent" IS NULL OR pv."userAgent" !~* 'bot|crawl|spider|headless|lighthouse'))::int AS "vistasFichas",
+        AND (pv."userAgent" IS NULL OR NOT ${botUaSql(Prisma.sql`pv."userAgent"`)}))::int AS "vistasFichas",
       (SELECT COUNT(DISTINCT COALESCE(pv."visitorId", pv."sessionId", pv."id"::text)) FROM "PageView" pv
         WHERE ${profilePageSql("pv")} AND split_part(pv."path", '/', 3) IN (${userId}, (SELECT "username" FROM "User" WHERE "id" = ${userId}::uuid))
         AND pv."createdAt" >= ${range.from} AND pv."createdAt" < ${range.to})::int AS "visitantesFichas",
