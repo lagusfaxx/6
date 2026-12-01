@@ -14,6 +14,7 @@ import { sendToUser, broadcast } from "../realtime/sse";
 import { scheduleAutoReply } from "./autoReply";
 import { quickReplyTopicsFor } from "./quickReplies";
 import { safeUploadFilename } from "../lib/uploadFilename";
+import { ACCOUNT_HOLD_ERROR, isAccountHeld } from "../risk/accountRisk";
 
 export const messagesRouter = Router();
 
@@ -228,6 +229,7 @@ messagesRouter.post("/messages/:userId/typing", requireAuth, asyncHandler(async 
 messagesRouter.post("/messages/:userId", requireAuth, messageLimiter, asyncHandler(async (req, res) => {
   const me = req.session.userId;
   if (!me) return res.status(401).json({ error: "UNAUTHENTICATED" });
+  if (await isAccountHeld(me)) return res.status(403).json(ACCOUNT_HOLD_ERROR);
   if (!isUUID(me)) return res.status(400).json({ error: "INVALID_USER_ID" });
   const other = req.params.userId;
   if (!isUUID(other)) return res.status(400).json({ error: "INVALID_TARGET_ID" });
@@ -302,6 +304,7 @@ messagesRouter.post("/messages/:userId", requireAuth, messageLimiter, asyncHandl
 messagesRouter.post("/messages/:userId/attachment", requireAuth, messageLimiter, upload.single("file"), asyncHandler(async (req, res) => {
   const me = req.session.userId;
   if (!me) return res.status(401).json({ error: "UNAUTHENTICATED" });
+  if (await isAccountHeld(me)) return res.status(403).json(ACCOUNT_HOLD_ERROR);
   if (!isUUID(me)) return res.status(400).json({ error: "INVALID_USER_ID" });
   const other = req.params.userId;
   if (!isUUID(other)) return res.status(400).json({ error: "INVALID_TARGET_ID" });

@@ -88,6 +88,28 @@ const uploadShots = multer({
   },
 });
 
+/**
+ * Crea un enlace de verificación nuevo para una cuenta. Un enlace vivo por
+ * perfil: los anteriores dejan de servir apenas se crea uno nuevo, para que
+ * no queden URLs sueltas circulando. `createdById` es el admin, o la propia
+ * cuenta cuando la pide ella (cuenta retenida por riesgo).
+ */
+export async function createFaceVerificationLink(userId: string, createdById: string | null) {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + LINK_TTL_HOURS * 60 * 60 * 1000);
+  const created = await prisma.$transaction(async (tx) => {
+    await tx.faceVerification.updateMany({
+      where: { userId, status: "PENDING" },
+      data: { status: "EXPIRED" },
+    });
+    return tx.faceVerification.create({
+      data: { userId, tokenHash: hashToken(token), expiresAt, createdById },
+      select: { id: true, expiresAt: true },
+    });
+  });
+  return { created, url: verificationUrl(token), path: `/verificacion/${token}` };
+}
+
 /** Busca la verificación por token y decide si todavía sirve. */
 async function findByToken(token: string) {
   if (!token || token.length < 20) return null;
@@ -216,28 +238,7 @@ faceVerificationRouter.post(
     });
     if (!user) return res.status(404).json({ error: "NOT_FOUND" });
 
-    const token = randomBytes(32).toString("base64url");
-    const expiresAt = new Date(Date.now() + LINK_TTL_HOURS * 60 * 60 * 1000);
-
-    // Un enlace vivo por perfil: los anteriores dejan de servir apenas se crea
-    // uno nuevo, para que no queden URLs sueltas circulando por WhatsApp.
-    const created = await prisma.$transaction(async (tx) => {
-      await tx.faceVerification.updateMany({
-        where: { userId, status: "PENDING" },
-        data: { status: "EXPIRED" },
-      });
-      return tx.faceVerification.create({
-        data: {
-          userId,
-          tokenHash: hashToken(token),
-          expiresAt,
-          createdById: adminId,
-        },
-        select: { id: true, expiresAt: true },
-      });
-    });
-
-    const url = verificationUrl(token);
+    const { created, url } = await createFaceVerificationLink(userId, adminId);
     const name = user.displayName || user.username;
     const to = normalizePhoneForWhatsApp(user.phone);
     const message = verificationMessage(name, url);

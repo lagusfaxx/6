@@ -968,6 +968,7 @@ authRouter.get(
       undisclosedFields: true,
       businessOpen: true,
       businessPublished: true,
+      riskHoldAt: true,
     };
     let user: any;
     try {
@@ -1037,6 +1038,8 @@ authRouter.get(
         requiresPayment,
         profileCompletion,
         twoFactorPending: Boolean((req.session as any).twoFactorPending),
+        // Retenida por riesgo: la web la manda a verificarse (/cuenta/verificar).
+        accountHold: Boolean(user.riskHoldAt),
       },
     });
   }),

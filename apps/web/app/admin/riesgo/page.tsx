@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Ban, Check, ChevronDown, Link2, Loader2, ShieldAlert, ShieldCheck, Users } from "lucide-react";
 import useMe from "../../../hooks/useMe";
@@ -141,6 +141,31 @@ export default function AdminRiskPage() {
     return () => clearTimeout(t);
   }, [success]);
 
+  const [holdName, setHoldName] = useState("");
+  const [holding, setHolding] = useState(false);
+
+  async function holdByUsername(e: React.FormEvent) {
+    e.preventDefault();
+    const name = holdName.trim();
+    if (!name) return;
+    if (!window.confirm(`¿Retener a @${name.replace(/^@/, "")}? Su perfil se oculta y al entrar se le pedirá verificarse (le llega un correo).`)) return;
+    setHolding(true);
+    setError(null);
+    try {
+      const res = await apiFetch<{ username: string; alreadyHeld: boolean }>("/admin/risk/hold", {
+        method: "POST",
+        body: JSON.stringify({ username: name }),
+      });
+      setSuccess(res.alreadyHeld ? `@${res.username} ya estaba retenida.` : `@${res.username} retenida. Se le envió el correo para verificarse.`);
+      setHoldName("");
+      load();
+    } catch (err: any) {
+      setError(err?.body?.message || "No se pudo retener.");
+    } finally {
+      setHolding(false);
+    }
+  }
+
   async function review(u: RiskUser, action: "approve" | "block" | "block_linked") {
     if (action === "block_linked" && !window.confirm(`¿Bloquear a @${u.username} y a todas sus cuentas del mismo aparato o correo?`)) return;
     setBusyId(u.id);
@@ -206,6 +231,22 @@ export default function AdminRiskPage() {
           </button>
         ))}
       </div>
+
+      <form onSubmit={holdByUsername} className="mt-4 flex gap-2">
+        <input
+          value={holdName}
+          onChange={(e) => setHoldName(e.target.value)}
+          placeholder="Retener cuenta por usuario (ej. @katherine)"
+          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-xs outline-none transition placeholder:text-white/30 focus:border-fuchsia-500/30"
+        />
+        <button
+          type="submit"
+          disabled={holding || !holdName.trim()}
+          className="flex shrink-0 items-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-50"
+        >
+          {holding ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />} Retener
+        </button>
+      </form>
 
       {error && <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</div>}
       {success && (

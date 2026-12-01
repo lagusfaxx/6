@@ -6,7 +6,7 @@ import { Router } from "express";
 import { prisma } from "../db";
 import { requireAdmin } from "../auth/middleware";
 import { asyncHandler } from "../lib/asyncHandler";
-import { linkedAccounts } from "./accountRisk";
+import { holdAccount, linkedAccounts } from "./accountRisk";
 
 export const riskAdminRouter = Router();
 riskAdminRouter.use(requireAdmin);
@@ -85,11 +85,9 @@ riskAdminRouter.post(
         for (const l of result?.linked || []) if (l.via.includes("aparato") || l.via.includes("correo")) ids.push(l.id);
       }
       const targets = await prisma.user.findMany({ where: { id: { in: ids }, role: "USER" }, select: { id: true, username: true } });
+      // Quedan ocultas y, al entrar, se les pide verificarse (con correo).
       for (const t of targets) {
-        await prisma.user.update({
-          where: { id: t.id },
-          data: { isActive: false, riskHoldAt: now, riskReviewedAt: now },
-        });
+        await holdAccount(t.id, { reviewed: true, reason: "Bloqueada por el equipo" });
       }
       const names = targets.map((t) => `@${t.username}`).join(", ");
       await prisma.adminUserNote.createMany({
@@ -107,5 +105,29 @@ riskAdminRouter.post(
     }
 
     return res.status(400).json({ error: "VALIDATION", message: "Acción inválida." });
+  }),
+);
+
+/**
+ * Retener una cuenta a mano por su usuario (o id): queda oculta y al entrar
+ * se le pide la verificación facial (se le avisa por correo).
+ */
+riskAdminRouter.post(
+  "/risk/hold",
+  asyncHandler(async (req, res) => {
+    const raw = String(req.body?.username || "").trim().replace(/^@/, "");
+    if (!raw) return res.status(400).json({ error: "VALIDATION", message: "Escribe el usuario." });
+    const user = await prisma.user.findFirst({
+      where: { OR: [{ username: raw }, ...(/^[0-9a-f-]{36}$/i.test(raw) ? [{ id: raw }] : [])] },
+      select: { id: true, username: true, role: true },
+    });
+    if (!user) return res.status(404).json({ error: "NOT_FOUND", message: "No existe ese usuario." });
+    if (user.role !== "USER") return res.status(400).json({ error: "VALIDATION", message: "No se puede retener una cuenta del equipo." });
+    const reason = String(req.body?.reason || "").trim().slice(0, 200) || "Retenida manualmente por el equipo";
+    const newly = await holdAccount(user.id, { reviewed: true, reason });
+    await prisma.adminUserNote.create({
+      data: { userId: user.id, authorId: req.session.userId!, source: "panel", text: `Retenida por riesgo: ${reason}.` },
+    });
+    res.json({ ok: true, username: user.username, alreadyHeld: !newly });
   }),
 );

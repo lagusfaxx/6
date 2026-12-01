@@ -505,12 +505,14 @@ directoryRouter.get(
         serviceTags: true,
         profileType: true,
         isVerified: true,
+        isActive: true,
       },
     });
-    // Mismo criterio de visibilidad que /professionals/:id: profesional verificado.
+    // Mismo criterio de visibilidad que /professionals/:id: profesional
+    // verificada y publicada (una ficha apagada no se abre ni por enlace).
     // (El filtro por suscripción/plan sigue desactivado en el directorio — ver
     // "DEV: subscription filter removed during development" en este archivo.)
-    if (!u || u.profileType !== "PROFESSIONAL" || !u.isVerified) {
+    if (!u || u.profileType !== "PROFESSIONAL" || !u.isVerified || !u.isActive) {
       return res.status(404).json({ error: "not_found" });
     }
     return res.json({
@@ -953,6 +955,11 @@ directoryRouter.get(
       }
     }
     if (!u) return res.status(404).json({ error: "not_found" });
+    // Apagada (por ella, por el equipo o retenida por riesgo): no se abre ni
+    // por enlace directo. Ella y el equipo sí la ven.
+    if (!u.isActive && !isAdminViewer && req.session.userId !== id) {
+      return res.status(404).json({ error: "not_found", reason: "INACTIVE" });
+    }
     // Con el cobro activo, un perfil sin plan vigente no se muestra (salvo a
     // su dueña y al equipo, para que pueda ver su ficha y pagar).
     if (!isAdminViewer && req.session.userId !== id && !(await userHasActivePlan(id))) {

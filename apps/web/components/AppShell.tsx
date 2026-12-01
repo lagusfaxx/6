@@ -16,6 +16,7 @@ import { ChatNotificationProvider } from "./ChatNotifications";
 import { usePageViewTracker } from "../hooks/useAnalytics";
 import ScrollToTop from "./ScrollToTop";
 import ProfileVisibilityReminder from "./ProfileVisibilityReminder";
+import { AccountHoldScreen, isAccountHoldAllowedPath, useAccountHold } from "./AccountHold";
 import { PlanLockLayout, PlanLockScreen, TrialChoiceNudge, isPlanLockAllowedPath, isTrialNudgeHiddenPath, usePlanLock } from "./PlanLock";
 
 /* Lazy-load non-critical shell components to reduce initial main-thread work */
@@ -49,6 +50,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   // Profesional sin plan vigente: la app queda bloqueada y sólo puede pagar.
   const planLock = usePlanLock(pathname);
+  // Retenida por riesgo (perfil sospechoso): manda sobre el bloqueo por plan.
+  const accountHold = useAccountHold();
 
   const isAuthRoute =
     pathname === "/login" ||
@@ -114,6 +117,16 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     planLock.access?.needsTrialChoice && !isAuthRoute && !isTrialNudgeHiddenPath(pathname) ? (
       <TrialChoiceNudge access={planLock.access} pathname={pathname} onChosen={planLock.refresh} />
     ) : null;
+
+  // Cuenta retenida por actividad sospechosa: sólo puede verificarse.
+  if (accountHold && !isAuthRoute && !isAccountHoldAllowedPath(pathname)) {
+    return (
+      <div style={iosTextSizeFix}>
+        <ScrollToTop />
+        <AccountHoldScreen />
+      </div>
+    );
+  }
 
   if (planLock.blocked && !planLock.access?.needsTrialChoice && !isAuthRoute) {
     return (

@@ -25,6 +25,7 @@ import type { Request } from "express";
 import { prisma } from "../db";
 import { config } from "../config";
 import { emitAdminEvent } from "../lib/adminEvents";
+import { sendAccountHoldEmail } from "../lib/notificationEmail";
 
 export const RISK_HOLD_SCORE = 60;
 /** Perfiles que puede crear un mismo aparato antes de que se frene el siguiente. */
@@ -512,6 +513,7 @@ export async function evaluateAccountRisk(userId: string, opts: { persist?: bool
         })
         .catch(() => {});
       await emitAdminEvent({ type: "account_risk_hold", user: user.username, targetId: user.id }).catch(() => {});
+      await notifyAccountHeld(user.id);
     }
   }
 
@@ -521,4 +523,71 @@ export async function evaluateAccountRisk(userId: string, opts: { persist?: bool
 /** Cuentas vinculadas a una cuenta (para el panel), sin guardar nada. */
 export async function linkedAccounts(userId: string): Promise<RiskResult | null> {
   return evaluateAccountRisk(userId, { persist: false });
+}
+
+/* ── Retención y aviso a la cuenta ─────────────────────────────────────── */
+
+/**
+ * Avisa a la cuenta que quedó retenida: correo con el botón "Verificar ahora"
+ * y notificación en la app. Al entrar, la web le muestra la pantalla de
+ * verificación (ver /auth/me → accountHold). Nunca lanza.
+ */
+export async function notifyAccountHeld(userId: string): Promise<void> {
+  try {
+    const u = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, displayName: true, username: true } });
+    if (!u) return;
+    await sendAccountHoldEmail(u.email, u.displayName || u.username).catch((err) =>
+      console.error("[risk] hold email failed", { userId, error: (err as Error)?.message || err }),
+    );
+    await prisma.notification
+      .create({
+        data: {
+          userId,
+          type: "ADMIN_MESSAGE",
+          data: {
+            title: "Verifica tu cuenta",
+            body: "Tu cuenta fue marcada como sospechosa y tu perfil está oculto. Verifica tu identidad para reactivarla.",
+            url: "/cuenta/verificar",
+          },
+        },
+      })
+      .catch(() => {});
+  } catch (err) {
+    console.error("[risk] notify hold failed", { userId, error: (err as Error)?.message || err });
+  }
+}
+
+/**
+ * Retención hecha por el equipo (panel). `reviewed`: el equipo ya la miró y
+ * la considera sospechosa (no vuelve a la cola). Avisa a la cuenta sólo si
+ * no estaba retenida antes. Devuelve si quedó retenida ahora.
+ */
+export async function holdAccount(userId: string, opts: { reason?: string; reviewed?: boolean } = {}): Promise<boolean> {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { riskHoldAt: true, riskReasons: true, role: true } });
+  if (!u || u.role !== "USER") return false;
+  const now = new Date();
+  const reasons = opts.reason && !u.riskReasons.includes(opts.reason) ? [...u.riskReasons, opts.reason] : u.riskReasons;
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      isActive: false,
+      riskHoldAt: u.riskHoldAt ?? now,
+      riskReasons: reasons,
+      ...(opts.reviewed ? { riskReviewedAt: now } : {}),
+    },
+  });
+  if (!u.riskHoldAt) await notifyAccountHeld(userId);
+  return !u.riskHoldAt;
+}
+
+/** Respuesta para acciones bloqueadas mientras la cuenta está retenida. */
+export const ACCOUNT_HOLD_ERROR = {
+  error: "ACCOUNT_HOLD",
+  message: "Tu cuenta está en revisión. Verifica tu identidad para volver a usarla.",
+} as const;
+
+/** ¿La cuenta está retenida por riesgo? (para cortar acciones como escribir). */
+export async function isAccountHeld(userId: string): Promise<boolean> {
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { riskHoldAt: true } }).catch(() => null);
+  return Boolean(u?.riskHoldAt);
 }

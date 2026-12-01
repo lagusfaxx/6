@@ -27,6 +27,8 @@ type MeUser = {
   twoFactorPending?: boolean;
   isActive?: boolean;
   isVerified?: boolean;
+  /** Retenida por actividad sospechosa: debe verificarse para seguir. */
+  accountHold?: boolean;
   /* Lo calcula /auth/me para las profesionales: qué le falta a la ficha para
      poder publicarse. */
   profileCompletion?: ProfileCompletion;

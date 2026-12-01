@@ -147,6 +147,8 @@ servicesRouter.get(
           in: types.length ? types : ["PROFESSIONAL", "ESTABLISHMENT", "SHOP"],
         },
         isVerified: true,
+        // Apagados (por ellos, por el equipo o retenidos por riesgo) no salen en el mapa.
+        isActive: true,
         // Las que sólo venden contenido no atienden: van a /contenido.
         ...notContentOnlyWhere(),
         /* Va dentro de AND porque la búsqueda por texto ya ocupa la clave OR
