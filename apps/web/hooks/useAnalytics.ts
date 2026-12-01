@@ -114,6 +114,29 @@ export function usePageViewTracker() {
       }),
     }).catch(() => {});
   }, [pathname]);
+
+  /* Presencia para el contador "en vivo" del panel: con la pestaña visible,
+     una señal por minuto. Sin esto, quien se queda en una misma página (un
+     video, una ficha, el chat) dejaba de contarse a los 5 minutos. No se
+     guarda como visita. */
+  useEffect(() => {
+    const beat = () => {
+      if (document.visibilityState !== "visible") return;
+      apiFetch("/analytics/heartbeat", {
+        method: "POST",
+        body: JSON.stringify({ path: lastPath.current || window.location.pathname, sessionId: getSessionId(), visitorId: getVisitorId() }),
+      }).catch(() => {});
+    };
+    const timer = setInterval(beat, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") beat();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 }
 
 /** Track a specific user action */

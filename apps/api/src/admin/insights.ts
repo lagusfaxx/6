@@ -14,6 +14,7 @@ import { asyncHandler } from "../lib/asyncHandler";
 import { profilePageSql, realPageViewSql, realUserSql, staffIdsSql, visitorKeySql } from "../lib/statsFilters";
 import { TZ, resolvePeriod } from "../mcp/helpers";
 import { sourceSql } from "../mcp/stats/core";
+import { livePresence } from "../lib/livePresence";
 
 export const adminInsightsRouter = Router();
 adminInsightsRouter.use("/insights", requireAdmin);
@@ -56,10 +57,16 @@ adminInsightsRouter.get(
       FROM "PageView" pv
       WHERE pv."createdAt" >= ${since} AND ${realPageViewSql("pv")}
       ORDER BY ${visitorKeySql("pv")}, pv."createdAt" DESC`;
+    // Se juntan las páginas vistas de los últimos 5 min con las señales de
+    // presencia (quien sigue en la misma página: un video, una ficha, el chat).
+    const merged = new Map<string, { path: string; device: string | null; logged: boolean }>();
+    for (const r of rows) merged.set(r.vkey, { path: r.path, device: r.device, logged: r.logged });
+    for (const [k, p] of livePresence()) merged.set(k, { path: p.path, device: p.device, logged: p.logged || Boolean(merged.get(k)?.logged) });
+
     const sections = new Map<string, number>();
     let mobile = 0;
     let logged = 0;
-    for (const r of rows) {
+    for (const r of merged.values()) {
       const s = sectionOf(r.path);
       sections.set(s, (sections.get(s) || 0) + 1);
       if (r.device === "mobile" || r.device === "tablet") mobile++;
@@ -67,7 +74,7 @@ adminInsightsRouter.get(
     }
     res.setHeader("Cache-Control", "no-store");
     res.json({
-      now: rows.length,
+      now: merged.size,
       mobile,
       logged,
       sections: [...sections.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
