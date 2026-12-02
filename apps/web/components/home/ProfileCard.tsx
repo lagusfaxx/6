@@ -246,8 +246,16 @@ export default function ProfileCard({
         <img
           key={current.url}
           {...optimizedImgProps(current.url, {
-            widths: [384, 640, 828],
-            sizes: "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw",
+            /* El tamaño pedido sigue al de la tarjeta: Novedades ("large") ocupa
+               casi todo el ancho del teléfono y necesita ~1000 px reales en
+               pantallas de alta densidad; con el tamaño de las chicas se veía
+               más suave que la original. */
+            widths: large ? [640, 828, 1080, 1200] : mini ? [256, 384, 640] : [384, 640, 828],
+            sizes: large
+              ? "(max-width: 640px) 88vw, (max-width: 768px) 60vw, 420px"
+              : mini
+                ? "(max-width: 640px) 34vw, 200px"
+                : "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw",
             // Si tampoco carga la original, el logo (como antes).
             onFinalError: (img) => {
               img.src = "/brand/isotipo-new.png";

@@ -1,6 +1,6 @@
 "use client";
 
-import { resolveMediaUrl } from "../lib/api";
+import { optimizedImgProps, resolveMediaUrl } from "../lib/api";
 
 export default function Avatar({
   src,
@@ -25,7 +25,15 @@ export default function Avatar({
     >
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={alt || "avatar"} className="h-full w-full object-cover" loading="lazy" decoding="async" />
+        // Achicada al tamaño del círculo (x2 y x3 para pantallas de alta
+        // densidad); si la versión achicada falla, vuelve a la original.
+        <img
+          {...optimizedImgProps(url, { widths: [size * 2, size * 3], sizes: `${size}px` })}
+          alt={alt || "avatar"}
+          className="h-full w-full object-cover"
+          loading="lazy"
+          decoding="async"
+        />
       ) : (
         <div className="flex h-full w-full items-center justify-center">
           <svg width="55%" height="55%" viewBox="0 0 24 24" fill="none" aria-hidden="true">
