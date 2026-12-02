@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 /**
  * Verificación de mayoría de edad para usuarios nuevos.
  * Se muestra una sola vez por dispositivo (localStorage). "Soy menor"
- * redirige fuera del sitio. Fondo: /brand/age-gate-bg.jpg (opcional —
+ * redirige fuera del sitio. Fondo: /brand/age-gate-bg.webp (era un JPG de 1,7 MB: el
+ * aviso tardaba ~9 s en 4G lento y Google lo medía como lo principal) (opcional —
  * sin la imagen queda el degradado oscuro).
  */
 
@@ -57,7 +58,7 @@ export default function AgeGate() {
       {/* Fondo: foto oscurecida (con fallback a degradado si no existe) */}
       <div className="absolute inset-0 bg-[#0a0612]">
         <img
-          src="/brand/age-gate-bg.jpg"
+          src="/brand/age-gate-bg.webp"
           alt=""
           aria-hidden
           className="h-full w-full object-cover opacity-75"
