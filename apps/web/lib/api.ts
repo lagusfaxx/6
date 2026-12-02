@@ -120,7 +120,9 @@ export function optimizedImageUrl(src: string | null | undefined, width: number)
   const u = isOptimizableUpload(src);
   if (!u) return src;
   const w = IMAGE_WIDTHS.find((x) => x >= width) ?? 1200;
-  return `/_next/image?url=${encodeURIComponent(u.toString())}&w=${w}&q=70`;
+  // Calidad 80: a 70 la piel se veía algo más suave al ampliar. En un
+  // sitio donde las fotos venden, se prefiere nitidez a unos KB menos.
+  return `/_next/image?url=${encodeURIComponent(u.toString())}&w=${w}&q=80`;
 }
 
 /**
