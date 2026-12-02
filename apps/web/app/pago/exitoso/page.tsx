@@ -13,6 +13,8 @@ function ExitosoContent() {
   const ref = params.get("ref");
   // Compras de planes y boosts vuelven con next=/planes.
   const isPromo = params.get("next") === "/planes";
+  // Publicidad directa: vuelve con next=/publicidad/panel.
+  const isAds = params.get("next") === "/publicidad/panel";
 
   const [status, setStatus] = useState<"loading" | "paid" | "pending" | "failed" | "error">("loading");
   const elapsed = useRef(0);
@@ -77,11 +79,20 @@ function ExitosoContent() {
           <div>
             <h1 className="text-xl font-bold text-emerald-300">Pago aprobado</h1>
             <p className="mt-2 text-sm text-white/50">
-              {isPromo
+              {isAds
+                ? "Tu banner ya está al aire. En tu panel ves las vistas y los clicks día a día."
+                : isPromo
                 ? "Tu compra ya está activa. Puedes ver el detalle y cuánto le queda en Planes y boosts."
                 : "Tu suscripcion mensual esta activa. Ya puedes usar todas las funciones de tu perfil profesional."}
             </p>
           </div>
+          {isAds ? (
+            <div className="flex flex-col gap-2 pt-2">
+              <Link href="/publicidad/panel" className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-3 text-sm font-semibold text-white transition">
+                Ver mi campaña
+              </Link>
+            </div>
+          ) : (
           <div className="flex flex-col gap-2 pt-2">
             {isPromo && (
               <Link href="/planes" className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-3 text-sm font-semibold text-white transition">
@@ -95,6 +106,7 @@ function ExitosoContent() {
               Completar mi perfil
             </Link>
           </div>
+          )}
         </div>
       )}
 
@@ -109,8 +121,8 @@ function ExitosoContent() {
             <h1 className="text-xl font-bold text-amber-300">Procesando pago...</h1>
             <p className="mt-2 text-sm text-white/50">Estamos confirmando tu pago con Flow. Esto puede tardar unos segundos.</p>
           </div>
-          <Link href="/cuenta" className="inline-flex items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] px-6 py-2.5 text-sm text-white/60 hover:text-white hover:bg-white/[0.06] transition">
-            Volver a mi cuenta
+          <Link href={isAds ? "/publicidad/panel" : "/cuenta"} className="inline-flex items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] px-6 py-2.5 text-sm text-white/60 hover:text-white hover:bg-white/[0.06] transition">
+            {isAds ? "Volver a mis campañas" : "Volver a mi cuenta"}
           </Link>
         </div>
       )}
@@ -125,12 +137,12 @@ function ExitosoContent() {
           <div>
             <h1 className="text-xl font-bold text-red-300">Pago cancelado</h1>
             <p className="mt-2 text-sm text-white/50">
-              {isPromo
+              {isPromo || isAds
                 ? "El pago fue cancelado o rechazado. No se te cobró nada; puedes intentarlo de nuevo."
                 : "El pago fue cancelado o rechazado. Tu perfil no fue creado. Puedes intentarlo de nuevo."}
             </p>
           </div>
-          <Link href={isPromo ? "/planes" : "/publicate"} className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-3 text-sm font-semibold text-white transition">
+          <Link href={isAds ? "/publicidad/panel" : isPromo ? "/planes" : "/publicate"} className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-3 text-sm font-semibold text-white transition">
             Intentar de nuevo
           </Link>
         </div>
@@ -148,8 +160,8 @@ function ExitosoContent() {
             <p className="mt-2 text-sm text-white/50">No pudimos confirmar tu pago en este momento. Si realizaste el pago, espera unos minutos y revisa tu cuenta.</p>
           </div>
           <div className="flex flex-col gap-2">
-            <Link href="/cuenta" className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-3 text-sm font-semibold text-white transition">
-              Ver mi cuenta
+            <Link href={isAds ? "/publicidad/panel" : "/cuenta"} className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-3 text-sm font-semibold text-white transition">
+              {isAds ? "Ver mis campañas" : "Ver mi cuenta"}
             </Link>
             <Link href="/pago" className="inline-flex items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] px-6 py-2.5 text-sm text-white/60 hover:text-white transition">
               Intentar de nuevo

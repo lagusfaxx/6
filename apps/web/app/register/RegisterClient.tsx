@@ -9,7 +9,7 @@ import ProfessionalRegisterForm from "../../components/ProfessionalRegisterForm"
 import TermsModal from "../../components/TermsModal";
 import EmailVerification from "../../components/EmailVerification";
 import Link from "next/link";
-import { apiFetch, getApiBase, friendlyErrorMessage } from "../../lib/api";
+import { apiFetch, getApiBase, friendlyErrorMessage, safeRedirect } from "../../lib/api";
 import { trackRegister } from "../../lib/registerFunnel";
 import {
   VenetianMask,
@@ -317,7 +317,9 @@ export default function RegisterClient() {
     if (isBusinessProfile) {
       goToStudio();
     } else {
-      window.location.replace("/");
+      // Un cliente que llegó desde otra página (p. ej. crear publicidad)
+      // vuelve a ella; safeRedirect sólo acepta rutas del propio sitio.
+      window.location.replace(safeRedirect(searchParams.get("next"), "/"));
     }
   }
 

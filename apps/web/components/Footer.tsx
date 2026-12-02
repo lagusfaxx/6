@@ -42,6 +42,7 @@ const footerLinks = {
     { label: "Publicar anuncio de escort", href: "/publicar-anuncio-escort" },
     { label: "Publicar mi motel", href: "/publicar-motel" },
     { label: "Reservas online para moteles", href: "/reservas-online-motel" },
+    { label: "Publicidad en UZEED", href: "/publicidad" },
   ],
   "Cuenta": [
     { label: "Iniciar sesión", href: "/login" },

@@ -120,6 +120,8 @@ enum PaymentIntentPurpose {
   PUBLICATE_GOLD
   MARKETPLACE_ORDER
   PROMO_PURCHASE
+  /// Publicidad comprada por un comercio (AdCampaign).
+  AD_CAMPAIGN
 }
 
 enum PaymentIntentStatus {
@@ -654,6 +656,7 @@ model User {
   tubeVideos             TubeVideo[]          @relation("TubeVideosByUser")
   tubeReactions          TubeReaction[]       @relation("TubeReactionsByUser")
   tubeEarnings           TubeEarning[]        @relation("TubeEarningsByUser")
+  adCampaigns            AdCampaign[]         @relation("AdCampaignsByAdvertiser")
 }
 
 model PushSubscription {
@@ -2724,4 +2727,70 @@ model AccountSignal {
   @@index([userId])
   @@index([visitorId])
   @@index([ipHash, createdAt])
+}
+
+/// Estado de una campaña de publicidad directa (banner de un comercio).
+/// Primero la revisa el equipo; aprobada, el anunciante paga y sale.
+enum AdCampaignStatus {
+  PENDING_REVIEW
+  AWAITING_PAYMENT
+  ACTIVE
+  PAUSED
+  REJECTED
+  CANCELLED
+}
+
+/// Banner pagado por un comercio o página. Se muestra en los espacios de
+/// anuncio con prioridad sobre ExoClick; sin campaña vigente, ExoClick rellena.
+model AdCampaign {
+  id              String           @id @default(uuid()) @db.Uuid
+  advertiserId    String           @db.Uuid
+  businessName    String
+  contactPhone    String?
+  /// Código del plan (LISTADOS, FICHAS, HOME, COMUNA, TODO).
+  planCode        String
+  /// Espacios donde sale (listing, profile, homeFeed, homeCamsMobile).
+  slots           String[]
+  /// Comunas (slug de /escorts/{slug}); vacío = todo Chile.
+  zones           String[]
+  imageUrl        String
+  imageWidth      Int
+  imageHeight     Int
+  linkUrl         String
+  altText         String?
+  /// Semanas o meses comprados, según el plan.
+  durationUnits   Int
+  durationDays    Int
+  priceClp        Int
+  status          AdCampaignStatus @default(PENDING_REVIEW)
+  rejectReason    String?
+  reviewedBy      String?
+  reviewedAt      DateTime?
+  paidAt          DateTime?
+  paidWith        String?
+  paymentIntentId String?          @db.Uuid
+  startsAt        DateTime?
+  endsAt          DateTime?
+  impressions     Int              @default(0)
+  clicks          Int              @default(0)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  advertiser User            @relation("AdCampaignsByAdvertiser", fields: [advertiserId], references: [id], onDelete: Cascade)
+  days       AdCampaignDay[]
+
+  @@index([status, endsAt])
+  @@index([advertiserId])
+}
+
+/// Vistas y clicks por día de una campaña (para el gráfico del anunciante).
+model AdCampaignDay {
+  campaignId  String   @db.Uuid
+  day         DateTime @db.Date
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+
+  campaign AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, day])
 }

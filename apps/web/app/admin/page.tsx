@@ -180,6 +180,7 @@ const NAV_ITEMS = [
   { href: "/admin/rating", label: "Catador", icon: Star },
   { href: "/admin/deposits", label: "Depositos", icon: ArrowDownToLine },
   { href: "/admin/withdrawals", label: "Retiros", icon: ArrowUpFromLine },
+  { href: "/admin/publicidad", label: "Publicidad directa", icon: Megaphone },
   { href: "/admin/anuncios", label: "Anuncios", icon: Megaphone },
   { href: "/admin/home-stories", label: "Historias Home", icon: Video },
   { href: "/admin/cobros", label: "Cobros", icon: CircleDollarSign },
@@ -213,7 +214,7 @@ function timeAgo(iso: string): string {
 /** Menú del panel en el teléfono: 8 accesos a la vista y el resto al tocar "Ver todo". */
 function MobileAdminMenu({ items, badges }: { items: { href: string; label: string; icon: any }[]; badges: Record<string, number> }) {
   const [open, setOpen] = useState(false);
-  const FIRST = ["/admin/estadisticas", "/admin/verification", "/admin/profiles", "/admin/riesgo", "/admin/deposits", "/admin/cobros", "/admin/anuncios"];
+  const FIRST = ["/admin/estadisticas", "/admin/verification", "/admin/profiles", "/admin/riesgo", "/admin/deposits", "/admin/cobros", "/admin/publicidad", "/admin/anuncios"];
   const rank = (h: string) => (FIRST.includes(h) ? FIRST.indexOf(h) : FIRST.length);
   const sorted = [...items].sort((a, b) => rank(a.href) - rank(b.href));
   const shown = open ? sorted : sorted.slice(0, 7);
@@ -693,6 +694,7 @@ export default function AdminIndex() {
                 {<QuickAction href="/admin/name-changes" icon={Signature} label="Cambios de nombre" desc="Aprobar o rechazar" accent="fuchsia" />}
                 {<QuickAction href="/admin/deposits" icon={CircleDollarSign} label="Depositos" desc={`${metrics.pendingDeposits} pendientes`} accent="emerald" />}
                 {<QuickAction href="/admin/withdrawals" icon={CreditCard} label="Retiros" desc={`${metrics.pendingWithdrawals} pendientes`} accent="blue" />}
+                {adminOnly && <QuickAction href="/admin/publicidad" icon={Megaphone} label="Publicidad" desc="Banners de comercios" accent="pink" />}
                 {adminOnly && <QuickAction href="/admin/anuncios" icon={Megaphone} label="Anuncios" desc="ExoClick" accent="pink" />}
                 {<QuickAction href="/admin/home-stories" icon={Video} label="Historias Home" desc="Rotar, ocultar y renovar" accent="fuchsia" />}
                 {<QuickAction href="/admin/quick-listings" icon={Store} label="Listados" desc="Externos" accent="cyan" />}

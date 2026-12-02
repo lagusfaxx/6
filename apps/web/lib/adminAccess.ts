@@ -88,6 +88,8 @@ const ADMIN_ONLY_SECTIONS = [
   "/admin/destacar",
   // Anuncios de ExoClick: ingresos del sitio.
   "/admin/anuncios",
+  // Publicidad directa (banners de comercios): aprobar, cobrar y precios.
+  "/admin/publicidad",
 ];
 
 /** ¿Se le muestra esta sección del panel a esta cuenta? */

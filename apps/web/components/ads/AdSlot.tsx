@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cachedApiFetch } from "../../lib/api";
 import useMe from "../../hooks/useMe";
+import { DIRECT_AD_SLOTS, currentZone, directAdHref, loadDirectAds, pickDirectAd, trackDirectAdView, type DirectAd } from "../../lib/directAds";
 
 /**
  * Espacio de anuncio de ExoClick.
@@ -15,6 +16,9 @@ import useMe from "../../hooks/useMe";
  *   está por entrar en pantalla, para no frenar la carga del inicio.
  * - El alto queda reservado desde el principio: la página no salta cuando
  *   llega el anuncio.
+ * - Publicidad directa: si un comercio compró este espacio (y la comuna del
+ *   listado, si aplica), se muestra su banner en vez de ExoClick. Sin banner
+ *   vigente, el espacio sigue con ExoClick como siempre.
  */
 
 export type AdSlotName = "homeFeed" | "homeCamsDesktop" | "homeCamsMobile" | "listing" | "stories" | "liveGate" | "profile" | "videoPreroll" | "popunder";
@@ -82,6 +86,20 @@ export default function AdSlot({ slot, width, height, fluid = false, className =
 
   const hiddenForUser = NO_ADS_PROFILE_TYPES.has(String(me?.user?.profileType || "").toUpperCase());
 
+  /* Banner directo: undefined = cargando, null = no hay (sigue ExoClick). */
+  const acceptsDirect = DIRECT_AD_SLOTS.has(slot);
+  const [direct, setDirect] = useState<DirectAd | null | undefined>(acceptsDirect ? undefined : null);
+  useEffect(() => {
+    if (!acceptsDirect) return;
+    let alive = true;
+    loadDirectAds().then((ads) => {
+      if (alive) setDirect(pickDirectAd(ads, slot, currentZone(window.location.pathname)));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [slot, acceptsDirect]);
+
   const [cfgLoaded, setCfgLoaded] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -113,12 +131,12 @@ export default function AdSlot({ slot, width, height, fluid = false, className =
   }, [zoneId, visible]);
 
   useEffect(() => {
-    if (!visible || !zoneId || served.current || hiddenForUser || meLoading) return;
+    if (!visible || !zoneId || served.current || hiddenForUser || meLoading || direct !== null) return;
     served.current = true;
     ensureProvider();
     const w = window as unknown as { AdProvider?: unknown[] };
     (w.AdProvider = w.AdProvider || []).push({ serve: {} });
-  }, [visible, zoneId, hiddenForUser, meLoading]);
+  }, [visible, zoneId, hiddenForUser, meLoading, direct]);
 
   /* ¿Llegó el anuncio? ExoClick lo dibuja junto al <ins>. Si en 12 s no
      llegó nada (sin anuncio disponible, bloqueador), el espacio se oculta
@@ -128,7 +146,7 @@ export default function AdSlot({ slot, width, height, fluid = false, className =
   const adRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = adRef.current;
-    if (!visible || !el) return;
+    if (!visible || !el || direct !== null) return;
     const check = () => {
       const got = el.querySelector("iframe, img, video") != null || el.childElementCount > 1;
       if (got) setFilled(true);
@@ -147,18 +165,20 @@ export default function AdSlot({ slot, width, height, fluid = false, className =
       mo.disconnect();
       clearTimeout(t);
     };
-  }, [visible, meLoading, giveUpAfter]);
+  }, [visible, meLoading, giveUpAfter, direct]);
 
   const unavailable =
-    (cfgLoaded && !zoneId) || (!meLoading && hiddenForUser) || gaveUp;
+    (!meLoading && hiddenForUser) || (!direct && direct !== undefined && ((cfgLoaded && !zoneId) || gaveUp));
   const onStatusRef = useRef(onStatus);
   onStatusRef.current = onStatus;
   useEffect(() => {
     if (unavailable) onStatusRef.current?.("unavailable");
-    else if (filled) onStatusRef.current?.("filled");
-  }, [unavailable, filled]);
+    else if (filled || direct) onStatusRef.current?.("filled");
+  }, [unavailable, filled, direct]);
 
-  if (!zoneId || hiddenForUser || gaveUp) return null;
+  if (hiddenForUser) return null;
+  if (direct) return <DirectBanner ad={direct} width={width} height={height} fluid={fluid} className={className} />;
+  if (!zoneId || gaveUp) return null;
 
   const ins = visible && !meLoading ? <ins className={INS_CLASS} data-zoneid={zoneId} /> : null;
   const cardMax = fluid ? Math.round(width * 1.6) + 12 : width + 12;
@@ -171,7 +191,13 @@ export default function AdSlot({ slot, width, height, fluid = false, className =
       >
         <div className="flex items-center justify-between px-1.5 pb-1.5 pt-0.5">
           <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/35">Publicidad</span>
-          {!filled && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-fuchsia-400/50" aria-hidden />}
+          {filled ? (
+            <a href="/publicidad" className="text-[9px] text-white/30 hover:text-white/60">
+              Anúnciate aquí
+            </a>
+          ) : (
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-fuchsia-400/50" aria-hidden />
+          )}
         </div>
         {fluid ? (
           <div
@@ -198,6 +224,69 @@ export default function AdSlot({ slot, width, height, fluid = false, className =
             </div>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Banner de un comercio (publicidad directa). Mismo marco y mismo alto que el
+ * anuncio de ExoClick: la página no salta. La vista se cuenta cuando el
+ * banner queda al menos medio en pantalla; el click pasa por la API.
+ */
+function DirectBanner({ ad, width, height, fluid, className }: { ad: DirectAd; width: number; height: number; fluid: boolean; className: string }) {
+  const ref = useRef<HTMLAnchorElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const on = entries.some((e) => e.isIntersecting && e.intersectionRatio >= 0.5);
+        if (on && !timer) {
+          // Un segundo en pantalla: pasar de largo haciendo scroll no cuenta.
+          timer = setTimeout(() => {
+            trackDirectAdView(ad.id);
+            io.disconnect();
+          }, 1000);
+        } else if (!on && timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      },
+      { threshold: [0, 0.5, 1] },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      if (timer) clearTimeout(timer);
+    };
+  }, [ad.id]);
+
+  const cardMax = fluid ? Math.round(width * 1.6) + 12 : width + 12;
+  return (
+    <div className={`flex w-full justify-center ${className}`} aria-label="Publicidad">
+      <div
+        className="w-full rounded-2xl border border-white/[0.08] bg-[#0c0a14] p-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.35)]"
+        style={{ maxWidth: cardMax }}
+      >
+        <div className="flex items-center justify-between px-1.5 pb-1.5 pt-0.5">
+          <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/35">Publicidad</span>
+          <a href="/publicidad" className="text-[9px] text-white/30 hover:text-white/60">
+            Anúnciate aquí
+          </a>
+        </div>
+        <a
+          ref={ref}
+          href={directAdHref(ad.id)}
+          target="_blank"
+          rel="sponsored noopener"
+          className="block overflow-hidden rounded-xl bg-black/40"
+          style={fluid ? { aspectRatio: `${width} / ${height}` } : { width, height, maxWidth: "100%" }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={ad.imageUrl} alt={ad.altText} loading="lazy" decoding="async" className="h-full w-full object-cover" />
+        </a>
       </div>
     </div>
   );
