@@ -44,6 +44,7 @@ const PUBLIC_PREFIXES = [
   "/stats/platform",    // ✅ contadores públicos para hero del home
   "/privacy",           // ✅ solicitudes públicas de eliminación de cuenta/datos
   "/billing/status",    // ✅ verificación pública de pago Flow por ref (retorno pasarela)
+  "/billing/public",    // ✅ precio y días de prueba vigentes (home, registro, planes)
   "/analytics",          // ✅ tracking de pageviews y acciones (funciona sin sesión)
   "/umate/plans",       // ✅ U-Mate plans (public)
   "/umate/feed",        // ✅ U-Mate feed (public, enriched when logged in)

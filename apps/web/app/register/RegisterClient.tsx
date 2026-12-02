@@ -1,5 +1,7 @@
 "use client";
 
+import type React from "react";
+import { TrialText } from "../../lib/billingPublic";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import AuthForm, { type RegisterFormData } from "../../components/AuthForm";
@@ -24,14 +26,7 @@ import {
   Check,
 } from "lucide-react";
 
-function trialLabel(days: number): string {
-  if (days >= 365) return `${Math.floor(days / 365)} año${Math.floor(days / 365) > 1 ? "s" : ""}`;
-  if (days >= 30) return `${Math.floor(days / 30)} mes${Math.floor(days / 30) > 1 ? "es" : ""}`;
-  return `${days} días`;
-}
 
-const FREE_TRIAL_DAYS = Number(process.env.NEXT_PUBLIC_FREE_TRIAL_DAYS || 90);
-const TRIAL_TEXT = `${trialLabel(FREE_TRIAL_DAYS)} gratis`;
 
 type ProfileType = "CLIENT" | "PROFESSIONAL" | "ESTABLISHMENT" | "SHOP";
 
@@ -43,7 +38,7 @@ type OptionConfig = {
   accent: string;
   iconGradient: string;
   ringColor: string;
-  badge?: { text: string; tone: "promo" };
+  badge?: { text: React.ReactNode; tone: "promo" };
 };
 
 const consumerOption: OptionConfig = {
@@ -65,7 +60,7 @@ const businessOptions: OptionConfig[] = [
     accent: "from-fuchsia-500/15 via-pink-500/10 to-rose-500/10",
     iconGradient: "from-fuchsia-400 to-pink-500",
     ringColor: "ring-fuchsia-400/50 border-fuchsia-400/40",
-    badge: { text: TRIAL_TEXT, tone: "promo" },
+    badge: { text: <TrialText />, tone: "promo" },
   },
   {
     key: "ESTABLISHMENT",
@@ -423,7 +418,7 @@ export default function RegisterClient() {
             </div>
             <span className="flex items-center gap-1 rounded-full border border-fuchsia-400/30 bg-fuchsia-500/15 px-2.5 py-1 text-[11px] font-semibold text-fuchsia-100">
               <Sparkles className="h-3 w-3 text-amber-300" />
-              {TRIAL_TEXT}
+              <TrialText />
             </span>
           </div>
         )}
@@ -538,7 +533,7 @@ export default function RegisterClient() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                        <span className="text-sm font-bold text-white">{TRIAL_TEXT}</span>
+                        <span className="text-sm font-bold text-white"><TrialText /></span>
                       </div>
                       <p className="mt-0.5 text-xs text-white/65 leading-relaxed">
                         Sin tarjeta de crédito. Empieza a recibir clientes hoy.
@@ -665,11 +660,11 @@ export default function RegisterClient() {
                     <div>
                       <div className="flex items-center gap-2">
                         <Sparkles className="h-4 w-4 text-amber-400" />
-                        <span className="text-sm font-bold text-white">Promo: {TRIAL_TEXT}</span>
+                        <span className="text-sm font-bold text-white"><TrialText prefix="Promo: " /></span>
                       </div>
                       <p className="mt-0.5 text-xs text-white/60 leading-relaxed">
-                        Regístrate ahora y disfruta {trialLabel(FREE_TRIAL_DAYS)} de membresía sin
-                        costo.
+                        Regístrate ahora y publica sin costo durante tu periodo de
+                        prueba.
                       </p>
                     </div>
                   </div>

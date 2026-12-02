@@ -420,11 +420,11 @@ export default function AccountPage() {
                     {subscriptionStatus.isActive ? subscriptionStatus.daysRemaining || 0 : 0}
                     <span className="ml-1.5 text-sm font-medium text-white/40">días restantes</span>
                   </p>
-                  {!isTrialPeriod && subscriptionStatus.flowSubscriptionStatus !== "active" && (
+                  {!isTrialPeriod && subscriptionStatus.flowSubscriptionStatus !== "active" && subscriptionStatus.subscriptionPrice ? (
                     <p className="mt-1 text-xs text-white/45">
-                      ${(subscriptionStatus.subscriptionPrice || 45000).toLocaleString("es-CL")} CLP/mes
+                      ${subscriptionStatus.subscriptionPrice.toLocaleString("es-CL")} CLP/mes
                     </p>
-                  )}
+                  ) : null}
                 </div>
                 {subscriptionStatus.flowSubscriptionStatus !== "active" && !isTrialPeriod && (
                   <button onClick={handleSubscribe} className="btn-primary px-5 py-2 text-xs">

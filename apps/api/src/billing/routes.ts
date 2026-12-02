@@ -107,6 +107,20 @@ billingRouter.get("/billing/status", asyncHandler(async (req, res) => {
   return res.json({ status: "error", paid: false, reason: "INTENT_NOT_FOUND" });
 }));
 
+// Precio y días de prueba vigentes, sin sesión: home, registro y /planes los
+// leen de aquí para que en ningún lugar quede un número escrito a mano.
+billingRouter.get("/billing/public", asyncHandler(async (_req, res) => {
+  const s = await getBillingSettings();
+  res.setHeader("Cache-Control", "public, max-age=60");
+  return res.json({
+    enabled: s.enabled,
+    priceClp: s.priceClp,
+    trialDays: s.trialDays,
+    cardTrialDays: Math.max(s.cardTrialDays, s.trialDays),
+    trialChoiceEnabled: s.trialChoiceEnabled,
+  });
+}));
+
 // ── Flow one-time payment ──────────────────────────────────────────────────────
 
 billingRouter.post("/billing/payment/flow", requireAuth, asyncHandler(async (req, res) => {
