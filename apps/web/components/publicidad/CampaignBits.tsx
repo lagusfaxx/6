@@ -46,7 +46,7 @@ export function DailyChart({ days }: { days: Day[] }) {
     <div>
       <div className="flex h-28 items-end gap-1" role="img" aria-label="Vistas por día">
         {days.slice(-30).map((d) => (
-          <div key={d.day} className="group relative flex flex-1 flex-col items-center justify-end">
+          <div key={d.day} className="group relative flex h-full flex-1 flex-col items-center justify-end">
             <div className="w-full rounded-t bg-fuchsia-500/60" style={{ height: `${(d.impressions / max) * 100}%`, minHeight: d.impressions ? 2 : 0 }} />
             <span className="pointer-events-none absolute bottom-full mb-1 hidden whitespace-nowrap rounded bg-black/90 px-2 py-1 text-[10px] group-hover:block">
               {new Date(d.day + "T12:00:00").toLocaleDateString("es-CL", { day: "numeric", month: "short" })}: {num(d.impressions)} vistas · {num(d.clicks)} clicks
