@@ -140,7 +140,10 @@ export function optimizedImgProps(
   const widths = opts.widths;
   return {
     src: optimizedImageUrl(src, widths[Math.min(1, widths.length - 1)]) || src,
-    srcSet: widths.map((w) => `${optimizedImageUrl(src, w)} ${IMAGE_WIDTHS.find((x) => x >= w) ?? 1200}w`).join(", "),
+    // Sin repetidos: dos anchos pedidos pueden caer en la misma versión.
+    srcSet: [...new Set(widths.map((w) => IMAGE_WIDTHS.find((x) => x >= w) ?? 1200))]
+      .map((w) => `${optimizedImageUrl(src, w)} ${w}w`)
+      .join(", "),
     sizes: opts.sizes,
     onError: (e) => {
       const img = e.currentTarget;
