@@ -4,7 +4,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { X, ChevronLeft, ChevronRight, Plus, Volume2, VolumeX, MessageCircle, Heart } from "lucide-react";
 import { LocationFilterContext } from "../hooks/useLocationFilter";
-import { apiFetch, resolveMediaUrl } from "../lib/api";
+import { apiFetch, resolveMediaUrl, optimizedImgProps } from "../lib/api";
 import useMe from "../hooks/useMe";
 import StoryComposer from "./StoryComposer";
 import AdBreak from "./ads/AdBreak";
@@ -465,7 +465,7 @@ export default function Stories({ gender }: { gender?: string } = {}) {
                 <div className="h-full w-full rounded-full overflow-hidden bg-[#111] border-2 border-[#08090f]">
                   {g.avatarUrl ? (
                     <img
-                      src={resolveMediaUrl(g.avatarUrl) ?? undefined}
+                      {...optimizedImgProps(resolveMediaUrl(g.avatarUrl) || g.avatarUrl, { widths: [128, 256], sizes: "64px" })}
                       alt={g.displayName}
                       className="h-full w-full object-cover"
                       loading="lazy"

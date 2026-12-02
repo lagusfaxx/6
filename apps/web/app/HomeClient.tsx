@@ -13,13 +13,59 @@ import useMe from "../hooks/useMe";
 import { useDiscreet } from "../components/DiscreetProvider";
 import { DISCREET_BRAND, discreetLabel } from "../lib/discreet";
 import { toHomeProfile, type HomeProfile } from "../components/home/ProfileCard";
+import { StoriesSkeleton } from "../components/DirectorySkeleton";
 
-const Stories = dynamic(() => import("../components/Stories"), { ssr: false });
+/* Marcadores de posición del mismo tamaño mientras se descarga el código o
+   llegan los datos: sin ellos las secciones aparecían de golpe y empujaban
+   lo de abajo (el anuncio y "Publícate" saltaban: CLS que mide Google). */
+function MapSectionSkeleton() {
+  return (
+    <section className="mb-0" aria-hidden>
+      <div className="mb-3 px-8">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="min-w-0 truncate text-lg font-bold tracking-tight sm:text-xl">Quién está cerca ahora</h2>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs font-semibold text-white/60">
+            <span className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Mapa completo</span>
+            <span className="sm:hidden">Ampliar</span>
+          </span>
+        </div>
+        <p className="mt-0.5 text-xs text-white/40">Buscando perfiles…</p>
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-1.5 px-8">
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-[11px]">&nbsp;</span>
+      </div>
+      <div className="relative h-[62svh] min-h-[380px] overflow-hidden border-y border-white/10 bg-[#0a0a12] sm:h-[68svh]" />
+    </section>
+  );
+}
+
+function NovedadesSkeleton() {
+  return (
+    <section className="mb-8" aria-hidden>
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <h2 className="text-2xl font-extrabold tracking-tight">Novedades</h2>
+      </div>
+      <div className="-mx-4 flex gap-4 overflow-hidden px-4 pb-2 sm:mx-0 sm:px-0">
+        {[0, 1].map((i) => (
+          <div key={i} className="w-[88vw] max-w-[420px] shrink-0 sm:w-[60vw] md:w-[420px]">
+            <div className="aspect-[4/5] rounded-2xl bg-white/5 animate-pulse" />
+          </div>
+        ))}
+      </div>
+      <div className="mt-4 flex justify-center">
+        <span className="rounded-2xl border border-white/[0.10] bg-white/[0.03] px-5 py-2.5 text-sm font-medium text-transparent">Ver todas las nuevas</span>
+      </div>
+    </section>
+  );
+}
+
+const Stories = dynamic(() => import("../components/Stories"), { ssr: false, loading: () => <StoriesSkeleton /> });
 const ProfilePreviewModal = dynamic(() => import("../components/ProfilePreviewModal"), { ssr: false });
 const HomeFeed = dynamic(() => import("../components/home/HomeFeed"), { ssr: false });
 const LiveCamsSection = dynamic(() => import("../components/home/LiveCamsSection"), { ssr: false });
-const HomeMapSection = dynamic(() => import("../components/home/HomeMapSection"), { ssr: false });
-const NovedadesCarousel = dynamic(() => import("../components/home/NovedadesCarousel"), { ssr: false });
+const HomeMapSection = dynamic(() => import("../components/home/HomeMapSection"), { ssr: false, loading: () => <MapSectionSkeleton /> });
+const NovedadesCarousel = dynamic(() => import("../components/home/NovedadesCarousel"), { ssr: false, loading: () => <NovedadesSkeleton /> });
 const DestacadasGrid = dynamic(() => import("../components/home/DestacadasGrid"), { ssr: false });
 const HotPromo = dynamic(() => import("../components/tube/HotPromo"), { ssr: false });
 const ContentPackToast = dynamic(() => import("../components/home/ContentPackToast"), { ssr: false });
@@ -512,13 +558,15 @@ export default function HomeClient() {
         </div>
 
         {/* ═══ NUEVAS — justo bajo el mapa ═══ */}
-        {novedades.length > 0 && (
+        {novedades.length > 0 ? (
           <NovedadesCarousel
             profiles={novedades}
             ctaHref="/escorts?sort=new"
             ctaLabel="Ver todas las nuevas"
           />
-        )}
+        ) : recentLoading ? (
+          <NovedadesSkeleton />
+        ) : null}
 
         {/* ═══ PUBLICIDAD — bajo Nuevas, a la vista sin tapar lo que pagan
              las escorts (Diamond y el mapa van arriba) ═══ */}

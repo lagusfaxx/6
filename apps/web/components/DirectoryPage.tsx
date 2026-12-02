@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { MapPin, SlidersHorizontal, X, ChevronDown, Search, Map as MapIcon, Sparkles, Flame, Video, Crown, ShieldCheck } from "lucide-react";
 import { LocationFilterContext } from "../hooks/useLocationFilter";
-import { apiFetch, isRateLimitError, resolveMediaUrl } from "../lib/api";
+import { apiFetch, isRateLimitError, resolveMediaUrl, optimizedImgProps } from "../lib/api";
 import { analyticsIds, trackImpressions } from "../hooks/useAnalytics";
 import { filterUserTags, hasPremiumBadge, hasVerifiedBadge } from "../lib/systemBadges";
 import { cleanProfileHref } from "../lib/profileUrl";
@@ -23,6 +23,7 @@ const HotPromo = dynamic(() => import("./tube/HotPromo"), { ssr: false });
 const HOT_PROMO_AFTER = 11;
 import type { MapMarker } from "./MapboxMap";
 import type { TagFilter } from "../lib/escortSearchLandings";
+import { StoriesSkeleton } from "./DirectorySkeleton";
 function listingAdAfter(index: number) {
   const n = index + 1;
   if (n < 8 || (n - 8) % 16 !== 0) return false;
@@ -31,7 +32,9 @@ function listingAdAfter(index: number) {
 
 const MapboxMap = dynamic(() => import("./MapboxMap"), { ssr: false });
 const ProfilePreviewModal = dynamic(() => import("./ProfilePreviewModal"), { ssr: false });
-const Stories = dynamic(() => import("./Stories"), { ssr: false });
+/* Mientras se descarga el código de las historias se dibuja su esqueleto:
+   sin él la fila aparecía de golpe y empujaba la grilla (CLS). */
+const Stories = dynamic(() => import("./Stories"), { ssr: false, loading: () => <StoriesSkeleton /> });
 
 /* ─── Types ──────────────────────────────────────────────── */
 export type DirectoryResult = {
@@ -224,7 +227,7 @@ function ProfileCard({
         {coverSrc || avatarSrc ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={coverSrc || avatarSrc!}
+            {...optimizedImgProps(coverSrc || avatarSrc!, { widths: [384, 640, 828], sizes: "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw" })}
             alt={p.displayName}
             loading="lazy"
             decoding="async"

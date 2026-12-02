@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import DirectoryPage from "../../components/DirectoryPage";
 import SeoContent from "../../components/SeoContent";
+import DirectorySkeleton from "../../components/DirectorySkeleton";
 
 export const metadata: Metadata = {
   title: "Sex Shop en Chile - Juguetes y Accesorios para Adultos",
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 export default function SexShopPage() {
   return (
     <>
-      <Suspense>
+      <Suspense fallback={<DirectorySkeleton />}>
         <DirectoryPage
           key="sexshop"
           entityType="shop"

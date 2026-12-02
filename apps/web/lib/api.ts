@@ -82,6 +82,79 @@ export function resolveMediaUrl(url: string | null | undefined): string | null {
 }
 
 
+/* ─── Fotos en el tamaño justo (sin tocar las originales) ───
+   Las fotos de perfil se subían a la web en tamaño completo (ej. 802×1200)
+   para mostrarse en un círculo de 54 px o en una tarjeta. Pasan por el
+   optimizador de Next (/_next/image), que achica y guarda en caché la
+   versión pedida. La original no se modifica: si la versión achicada falla
+   por cualquier motivo, `onError` vuelve a la original (lo de siempre). */
+
+/** Anchos permitidos por next.config (deviceSizes + imageSizes). */
+const IMAGE_WIDTHS = [64, 128, 256, 384, 640, 750, 828, 1080, 1200];
+
+function isOptimizableUpload(src: string): URL | null {
+  let u: URL;
+  try {
+    u = new URL(src);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  const apiHost = (() => {
+    try {
+      return new URL(getApiBase()).hostname;
+    } catch {
+      return "";
+    }
+  })();
+  if (u.hostname !== "api.uzeed.cl" && u.hostname !== apiHost) return null;
+  if (!u.pathname.startsWith("/uploads/")) return null;
+  // GIF animados y videos, tal cual.
+  if (/\.(gif|mp4|webm|mov|m4v)$/i.test(u.pathname)) return null;
+  return u;
+}
+
+/** URL de la foto achicada al ancho dado, o la original si no corresponde. */
+export function optimizedImageUrl(src: string | null | undefined, width: number): string | null {
+  if (!src) return null;
+  const u = isOptimizableUpload(src);
+  if (!u) return src;
+  const w = IMAGE_WIDTHS.find((x) => x >= width) ?? 1200;
+  return `/_next/image?url=${encodeURIComponent(u.toString())}&w=${w}&q=70`;
+}
+
+/**
+ * Props para un <img> con la foto achicada y respaldo a la original.
+ * `widths`: anchos para el srcset; `sizes`: ancho en pantalla.
+ */
+export function optimizedImgProps(
+  src: string,
+  opts: { widths: number[]; sizes: string; onFinalError?: (img: HTMLImageElement) => void },
+): { src: string; srcSet?: string; sizes?: string; onError: (e: { currentTarget: HTMLImageElement }) => void } {
+  const u = isOptimizableUpload(src);
+  if (!u) {
+    return { src, onError: (e) => opts.onFinalError?.(e.currentTarget) };
+  }
+  const widths = opts.widths;
+  return {
+    src: optimizedImageUrl(src, widths[Math.min(1, widths.length - 1)]) || src,
+    srcSet: widths.map((w) => `${optimizedImageUrl(src, w)} ${IMAGE_WIDTHS.find((x) => x >= w) ?? 1200}w`).join(", "),
+    sizes: opts.sizes,
+    onError: (e) => {
+      const img = e.currentTarget;
+      if (img.dataset.orig === "1") {
+        opts.onFinalError?.(img);
+        return;
+      }
+      // Falló la versión achicada: se muestra la original, como antes.
+      img.dataset.orig = "1";
+      img.removeAttribute("srcset");
+      img.removeAttribute("sizes");
+      img.src = src;
+    },
+  };
+}
+
 function flattenValidation(details: any): string | null {
   const fieldErrors = details?.fieldErrors as Record<string, string[] | undefined> | undefined;
   if (!fieldErrors) return null;

@@ -7,6 +7,7 @@ import { getCity } from "../../../lib/cities";
 import { CITY_SEO, getTagLanding, tagFilter, type SeoCopy } from "../../../lib/escortSearchLandings";
 import { TEMPLATE_TAG_SEO } from "../../../lib/escortSemrushSeo";
 import { jsonLdString } from "../../../lib/jsonLd";
+import DirectorySkeleton from "../../../components/DirectorySkeleton";
 
 type Props = { params: Promise<{ tag: string }> };
 
@@ -155,7 +156,7 @@ export default async function EscortsTagPage({ params }: Props) {
     const seo = CITY_SEO[city.slug];
     return (
       <>
-        <Suspense>
+        <Suspense fallback={<DirectorySkeleton />}>
           <DirectoryPage
             key={`escort-city-${city.slug}`}
             entityType="professional"
@@ -216,7 +217,7 @@ export default async function EscortsTagPage({ params }: Props) {
 
   return (
     <>
-      <Suspense>
+      <Suspense fallback={<DirectorySkeleton />}>
         <DirectoryPage
           key={`escort-${tag}`}
           entityType="professional"

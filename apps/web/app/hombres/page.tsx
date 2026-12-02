@@ -5,6 +5,7 @@ import DirectoryPage from "../../components/DirectoryPage";
 import { cleanProfileHref } from "../../lib/profileUrl";
 import { getTagLanding } from "../../lib/escortSearchLandings";
 import { jsonLdString } from "../../lib/jsonLd";
+import DirectorySkeleton from "../../components/DirectorySkeleton";
 
 /**
  * Sección propia de hombres: todos los perfiles masculinos (escorts,
@@ -158,7 +159,7 @@ export default async function HombresPage() {
 
   return (
     <>
-      <Suspense>
+      <Suspense fallback={<DirectorySkeleton />}>
         <DirectoryPage
           key="hombres"
           entityType="professional"
