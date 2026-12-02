@@ -90,6 +90,8 @@ const ADMIN_ONLY_SECTIONS = [
   "/admin/anuncios",
   // Publicidad directa (banners de comercios): aprobar, cobrar y precios.
   "/admin/publicidad",
+  // Mapa en vivo: muestra dónde está cada persona conectada.
+  "/admin/mapa-vivo",
 ];
 
 /** ¿Se le muestra esta sección del panel a esta cuenta? */

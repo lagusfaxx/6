@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Smartphone, Users } from "lucide-react";
+import { MapPinned, Smartphone, Users } from "lucide-react";
 import { apiFetch } from "../../lib/api";
 
 /**
@@ -20,7 +20,7 @@ type Live = {
 
 const POLL_MS = 15_000;
 
-export default function LiveVisitors({ compact = false }: { compact?: boolean }) {
+export default function LiveVisitors({ compact = false, showMapLink = false }: { compact?: boolean; showMapLink?: boolean }) {
   const [live, setLive] = useState<Live | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -86,7 +86,14 @@ export default function LiveVisitors({ compact = false }: { compact?: boolean })
           )}
           {failed && !live && <p className="mt-1 text-[11px] text-red-300/80">No se pudo cargar.</p>}
         </div>
-        <span className="shrink-0 rounded-full border border-white/10 bg-black/20 px-2 py-0.5 text-[10px] text-white/40">últimos 5 min</span>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <span className="rounded-full border border-white/10 bg-black/20 px-2 py-0.5 text-[10px] text-white/40">últimos 5 min</span>
+          {showMapLink && (
+            <a href="/admin/mapa-vivo" className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 hover:text-emerald-200">
+              <MapPinned className="h-3.5 w-3.5" /> Ver en el mapa
+            </a>
+          )}
+        </div>
       </div>
 
       {!compact && live && live.sections.length > 0 && (
