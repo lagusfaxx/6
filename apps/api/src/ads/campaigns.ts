@@ -35,7 +35,7 @@ const DEFAULT_PLANS: AdPlan[] = [
   {
     code: "COMUNA",
     name: "Exclusivo por comuna",
-    description: "Tu banner sale solo a quienes buscan en tu comuna. Un único anunciante por comuna.",
+    description: "Sólo tu banner en los listados de tu comuna.",
     slots: ["listing"],
     unit: "mes",
     priceClp: 10_000,
@@ -46,7 +46,7 @@ const DEFAULT_PLANS: AdPlan[] = [
   {
     code: "HOME",
     name: "Portada",
-    description: "Banner en la página de inicio de UZEED.",
+    description: "Tu banner en la página de inicio.",
     slots: ["homeFeed", "homeCamsMobile"],
     unit: "mes",
     priceClp: 15_000,
@@ -57,7 +57,7 @@ const DEFAULT_PLANS: AdPlan[] = [
   {
     code: "LISTADOS",
     name: "Listados de todo Chile",
-    description: "Banner entre los perfiles de todos los listados (escorts, masajistas y comunas).",
+    description: "Tu banner entre los perfiles de todos los listados.",
     slots: ["listing"],
     unit: "semana",
     priceClp: 20_000,
@@ -68,7 +68,7 @@ const DEFAULT_PLANS: AdPlan[] = [
   {
     code: "FICHAS",
     name: "Fichas de perfil",
-    description: "Banner dentro de las fichas de las profesionales, justo cuando el cliente decide.",
+    description: "Tu banner dentro de cada perfil.",
     slots: ["profile"],
     unit: "mes",
     priceClp: 25_000,
@@ -79,7 +79,7 @@ const DEFAULT_PLANS: AdPlan[] = [
   {
     code: "TODO",
     name: "Todo el sitio",
-    description: "Tu banner en portada, listados y fichas a la vez. Un solo anunciante.",
+    description: "Portada, listados y perfiles a la vez.",
     slots: ["listing", "profile", "homeFeed", "homeCamsMobile"],
     unit: "mes",
     priceClp: 70_000,

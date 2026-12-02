@@ -54,7 +54,7 @@ export const unitLabel = (unit: "semana" | "mes", n = 1) =>
 
 /** Dónde sale el banner de cada plan, en palabras. */
 export const PLAN_WHERE: Record<AdPlanInfo["code"], string> = {
-  COMUNA: "Listados de la comuna que elijas",
+  COMUNA: "Listados de tu comuna",
   HOME: "Página de inicio",
   LISTADOS: "Todos los listados de Chile",
   FICHAS: "Fichas de perfil",
@@ -63,11 +63,9 @@ export const PLAN_WHERE: Record<AdPlanInfo["code"], string> = {
 
 /** Normas que se muestran en la landing y en el formulario. */
 export const AD_RULES = [
-  "Sin desnudos ni contenido sexual explícito: el banner sale en páginas que ve cualquier visitante.",
-  "Nada que muestre o sugiera a menores de edad.",
-  "Sin drogas, armas, apuestas ilegales, estafas ni promesas engañosas.",
-  "El banner debe mostrar tu marca o negocio y llevar a un sitio que funcione y corresponda a lo anunciado.",
-  "Texto legible en el teléfono: pocas palabras y letra grande.",
-  "No imitar botones ni avisos de UZEED (por ejemplo, falsos \"mensajes nuevos\").",
-  "El equipo de UZEED revisa cada banner antes de publicarlo y puede rechazar los que no cumplan.",
+  "Desnudos o contenido sexual explícito",
+  "Nada que muestre o sugiera menores de edad",
+  "Drogas, armas, apuestas ilegales o estafas",
+  "Enlaces rotos o que no correspondan al anuncio",
+  "Imitar botones o avisos de UZEED",
 ];

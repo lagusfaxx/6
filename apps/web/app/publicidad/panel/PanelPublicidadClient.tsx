@@ -94,7 +94,7 @@ export default function PanelPublicidadClient() {
       {params.get("enviada") === "1" && (
         <div className="mt-5 flex items-start gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-[14px] text-emerald-100">
           <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
-          Tu campaña quedó en revisión. Te avisaremos por correo y en la app cuando esté aprobada para que la pagues.
+          Enviada. Te avisamos cuando esté aprobada.
         </div>
       )}
       {error && (
@@ -126,9 +126,9 @@ export default function PanelPublicidadClient() {
         </div>
       ) : campaigns.length === 0 ? (
         <div className="editor-card mt-6 p-8 text-center">
-          <p className="text-white/70">Todavía no tienes campañas.</p>
+          <p className="text-white/70">Aún no tienes campañas.</p>
           <Link href="/publicidad" className="mt-3 inline-block text-[14px] text-fuchsia-300">
-            Ver planes y simular tu campaña
+            Ver planes
           </Link>
         </div>
       ) : (
@@ -158,10 +158,10 @@ export default function PanelPublicidadClient() {
                     <p className="mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-[12px] text-red-200">Motivo: {c.rejectReason}</p>
                   )}
                   {c.status === "PENDING_REVIEW" && (
-                    <p className="mt-1 text-[12px] text-white/45">El equipo la está revisando. Te avisaremos al aprobarla.</p>
+                    <p className="mt-1 text-[12px] text-white/45">En revisión.</p>
                   )}
                   {c.status === "AWAITING_PAYMENT" && (
-                    <p className="mt-1 text-[12px] text-sky-200/80">Aprobada. Al pagar sale al aire de inmediato por {c.durationDays} días.</p>
+                    <p className="mt-1 text-[12px] text-sky-200/80">Aprobada. Paga y sale al aire.</p>
                   )}
                 </div>
               </div>
@@ -197,9 +197,7 @@ export default function PanelPublicidadClient() {
           ))}
         </ul>
       )}
-      <p className="mt-8 text-center text-[12px] text-white/35">
-        Una vista cuenta cuando el banner estuvo al menos un segundo en pantalla. No contamos bots ni recargas seguidas de la misma persona.
-      </p>
+
     </div>
   );
 }

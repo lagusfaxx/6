@@ -188,7 +188,7 @@ export default function CrearCampanaClient() {
       <div className="mx-auto max-w-md px-4 py-12 text-center text-white">
         <h1 className="text-2xl font-bold">Crea tu campaña de publicidad</h1>
         <p className="mt-2 text-sm text-white/55">
-          Necesitas una cuenta para enviar tu banner, pagar y ver tus estadísticas. Es gratis y toma un minuto.
+          Crea una cuenta gratis para continuar.
         </p>
         <div className="mt-6 flex flex-col gap-3">
           <Link href={`/register?type=CLIENT&next=${back}`} className="btn-primary justify-center px-5 py-3">
@@ -211,9 +211,7 @@ export default function CrearCampanaClient() {
         <ArrowLeft className="h-3.5 w-3.5" /> Publicidad
       </Link>
       <h1 className="mt-3 text-2xl font-bold sm:text-3xl">{editId ? "Corregir campaña" : "Crear campaña"}</h1>
-      <p className="mt-1 text-sm text-white/55">
-        El equipo revisa tu banner antes de publicarlo. Pagas recién cuando está aprobado.
-      </p>
+      <p className="mt-1 text-sm text-white/55">Pagas cuando lo aprobemos.</p>
 
       {!data ? (
         <div className="mt-10 flex justify-center">
@@ -329,7 +327,7 @@ export default function CrearCampanaClient() {
               )}
               {banner && (
                 <div className="mt-4">
-                  <p className="text-[12px] text-white/45">Así se verá en el sitio:</p>
+                  <p className="text-[12px] text-white/45">Vista previa</p>
                   <div className="mx-auto mt-2 w-full max-w-[340px] rounded-2xl border border-white/[0.08] bg-[#0c0a14] p-1.5">
                     <div className="flex items-center justify-between px-1.5 pb-1.5 pt-0.5">
                       <span className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/35">Publicidad</span>
@@ -352,11 +350,11 @@ export default function CrearCampanaClient() {
                 <input value={businessName} onChange={(e) => setBusinessName(e.target.value)} maxLength={80} className="input mt-1 w-full" placeholder="Ej: Motel Las Palmas" />
               </label>
               <label className="block text-[13px] text-white/70">
-                Enlace del banner (sitio, WhatsApp, Instagram…)
+                Enlace (web, WhatsApp o Instagram)
                 <input value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} className="input mt-1 w-full" placeholder="https://tusitio.cl" inputMode="url" />
               </label>
               <label className="block text-[13px] text-white/70">
-                Teléfono de contacto (opcional, sólo para el equipo)
+                Teléfono (opcional)
                 <input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} className="input mt-1 w-full" placeholder="+56 9 1234 5678" inputMode="tel" />
               </label>
               <label className="block text-[13px] text-white/70">
@@ -367,7 +365,7 @@ export default function CrearCampanaClient() {
 
             {/* 4. Normas */}
             <section className="editor-card p-5">
-              <h2 className="font-semibold">4. Normas de publicidad</h2>
+              <h2 className="font-semibold">4. No se acepta</h2>
               <ul className="mt-2 space-y-1 text-[13px] text-white/60">
                 {AD_RULES.map((r) => (
                   <li key={r}>• {r}</li>
@@ -375,8 +373,8 @@ export default function CrearCampanaClient() {
               </ul>
               <label className="mt-4 flex items-start gap-2 text-[13px] text-white/80">
                 <input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} className="mt-0.5 h-4 w-4 accent-fuchsia-500" />
-                Acepto las normas de publicidad y los{" "}
-                <Link href="/terminos" className="text-fuchsia-300 underline-offset-2 hover:underline">términos de UZEED</Link>.
+                Acepto las normas y los{" "}
+                <Link href="/terminos" className="text-fuchsia-300 underline-offset-2 hover:underline">términos</Link>.
               </label>
             </section>
           </div>
@@ -394,19 +392,19 @@ export default function CrearCampanaClient() {
               {quote ? (
                 <>
                   <p className="mt-3 text-4xl font-extrabold">{clp(quote.priceClp)}</p>
-                  <p className="text-[12px] text-white/45">{quote.days} días al aire desde que pagas</p>
+                  <p className="text-[12px] text-white/45">{quote.days} días</p>
                   <div className="mt-4 grid grid-cols-2 gap-2">
                     <div className="rounded-xl bg-white/[0.04] p-3">
                       <Eye className="h-4 w-4 text-fuchsia-300" />
                       <p className="mt-1 text-lg font-bold">~{num(quote.estimate.views)}</p>
-                      <p className="text-[11px] text-white/45">vistas estimadas</p>
+                      <p className="text-[11px] text-white/45">vistas</p>
                     </div>
                     <div className="rounded-xl bg-white/[0.04] p-3">
                       <MousePointerClick className="h-4 w-4 text-fuchsia-300" />
                       <p className="mt-1 text-lg font-bold">
                         {num(quote.estimate.clicksLow)}–{num(quote.estimate.clicksHigh)}
                       </p>
-                      <p className="text-[11px] text-white/45">clicks estimados</p>
+                      <p className="text-[11px] text-white/45">clicks</p>
                     </div>
                   </div>
                   {!quote.available && quote.reason && (
@@ -430,9 +428,7 @@ export default function CrearCampanaClient() {
                 {editId ? "Volver a enviar a revisión" : "Enviar a revisión"}
               </button>
               {missing.length > 0 && <p className="mt-2 text-[12px] text-white/45">Falta: {missing.join(", ")}.</p>}
-              <p className="mt-3 text-[11px] leading-relaxed text-white/35">
-                Las vistas y clicks son una estimación con el tráfico de los últimos 30 días, no una garantía.
-              </p>
+              <p className="mt-3 text-[11px] text-white/35">Vistas y clicks estimados.</p>
             </div>
           </aside>
         </div>

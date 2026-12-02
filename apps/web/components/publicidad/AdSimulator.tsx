@@ -10,8 +10,6 @@ import { PLAN_WHERE, clp, num, unitLabel, type AdPlansData } from "../../lib/adP
  * comunas, y muestra precio, vistas y clicks estimados con el tráfico real
  * de los últimos 30 días. Todo se calcula aquí con los datos de /ads/plans.
  */
-const pct = (x: number) => `${(x * 100).toLocaleString("es-CL", { maximumFractionDigits: 1 })}%`;
-
 export default function AdSimulator({ data }: { data: AdPlansData }) {
   const [code, setCode] = useState(data.plans.find((p) => p.code === "COMUNA") ? "COMUNA" : data.plans[0]?.code);
   const plan = data.plans.find((p) => p.code === code) ?? data.plans[0];
@@ -40,7 +38,6 @@ export default function AdSimulator({ data }: { data: AdPlansData }) {
   if (!plan || !result) return null;
   const toggleZone = (slug: string) =>
     setZones((z) => (z.includes(slug) ? z.filter((x) => x !== slug) : z.length >= 5 ? z : [...z, slug]));
-  const costPerClick = result.high ? Math.round(result.price / ((result.low + result.high) / 2)) : 0;
   const crearHref = `/publicidad/crear?plan=${plan.code}&units=${units}${plan.needsZone && zones.length ? `&zones=${zones.join(",")}` : ""}`;
 
   return (
@@ -108,9 +105,8 @@ export default function AdSimulator({ data }: { data: AdPlansData }) {
         )}
         <p className="mt-4 text-[12px] text-white/45">
           <MapPin className="mr-1 inline h-3.5 w-3.5" />
-          Dónde sale: {PLAN_WHERE[plan.code]}.{" "}
-          {!plan.needsZone && plan.maxConcurrent > 1 && `Hasta ${plan.maxConcurrent} anunciantes se turnan el espacio.`}
-          {!plan.needsZone && plan.freeSlots === 0 && " Hoy no quedan cupos."}
+          {PLAN_WHERE[plan.code]}
+          {!plan.needsZone && plan.freeSlots === 0 && " · sin cupos"}
         </p>
       </div>
 
@@ -125,29 +121,23 @@ export default function AdSimulator({ data }: { data: AdPlansData }) {
             <div className="rounded-xl bg-white/[0.04] p-3">
               <Eye className="h-4 w-4 text-fuchsia-300" />
               <p className="mt-1 text-xl font-bold">~{num(result.views)}</p>
-              <p className="text-[11px] text-white/45">vistas del banner</p>
+              <p className="text-[11px] text-white/45">vistas</p>
             </div>
             <div className="rounded-xl bg-white/[0.04] p-3">
               <MousePointerClick className="h-4 w-4 text-fuchsia-300" />
               <p className="mt-1 text-xl font-bold">
                 {num(result.low)}–{num(result.high)}
               </p>
-              <p className="text-[11px] text-white/45">clicks a tu sitio</p>
+              <p className="text-[11px] text-white/45">clicks</p>
             </div>
           </div>
-          {costPerClick > 0 && (
-            <p className="mt-3 text-[12px] text-white/50">≈ {clp(costPerClick)} por click en promedio.</p>
-          )}
+
         </div>
         <div className="mt-5">
           <Link href={crearHref} className="btn-primary w-full justify-center px-5 py-3 text-[15px]">
             Crear mi campaña <ArrowRight className="ml-2 h-4 w-4" />
           </Link>
-          <p className="mt-2 text-[11px] leading-relaxed text-white/35">
-            Estimación con las visitas reales de los últimos 30 días, si eres el único anunciante del espacio. Los
-            clicks suponen que entre el {pct(data.ctrRange.low)} y el {pct(data.ctrRange.high)} de quienes ven el
-            banner lo tocan; depende de tu imagen y tu oferta. No es una garantía.
-          </p>
+          <p className="mt-2 text-center text-[11px] text-white/35">Estimación según los últimos 30 días.</p>
         </div>
       </div>
     </div>
