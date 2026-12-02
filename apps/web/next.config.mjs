@@ -45,6 +45,58 @@ const nextConfig = {
   async headers() {
     return [
       {
+        // Va PRIMERO a propósito: si varias reglas calzan, Next.js deja la
+        // última. Al final, su "no-store" pisaba el caché de un año de
+        // /_next/static (el JavaScript), /brand y los listados, y cada visita
+        // volvía a bajar todo. Las reglas de abajo reemplazan el Cache-Control
+        // donde corresponde. HTML: sin caché para contenido dinámico/sesión.
+        source: '/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'no-cache, no-store, must-revalidate',
+          },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            // HSTS: el navegador pasa directo a https (Semrush "No HSTS
+            // support"). Sin includeSubDomains para no forzar subdominios.
+            key: 'Strict-Transport-Security',
+            value: 'max-age=31536000',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'SAMEORIGIN',
+          },
+          {
+            key: 'Referrer-Policy',
+            value: 'strict-origin-when-cross-origin',
+          },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(self), microphone=(self), geolocation=(self)',
+          },
+        ],
+      },
+      {
+        // Favicon must stay cacheable — the global no-store rule above would
+        // otherwise apply and Google prefers a stable, cacheable favicon.
+        // This rule is defined last so its Cache-Control wins for /favicon.ico.
+        source: '/favicon.ico',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=604800, stale-while-revalidate=86400',
+          },
+          {
+            key: 'Content-Type',
+            value: 'image/x-icon',
+          },
+        ],
+      },
+      {
         // Static JS/CSS assets — immutable with long cache
         source: '/_next/static/:path*',
         headers: [
@@ -119,55 +171,7 @@ const nextConfig = {
             value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=300',
           },
         ],
-      },
-      {
-        // HTML pages — no cache for dynamic/auth content
-        source: '/:path*',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'no-cache, no-store, must-revalidate',
-          },
-          {
-            key: 'X-Content-Type-Options',
-            value: 'nosniff',
-          },
-          {
-            // HSTS: el navegador pasa directo a https (Semrush "No HSTS
-            // support"). Sin includeSubDomains para no forzar subdominios.
-            key: 'Strict-Transport-Security',
-            value: 'max-age=31536000',
-          },
-          {
-            key: 'X-Frame-Options',
-            value: 'SAMEORIGIN',
-          },
-          {
-            key: 'Referrer-Policy',
-            value: 'strict-origin-when-cross-origin',
-          },
-          {
-            key: 'Permissions-Policy',
-            value: 'camera=(self), microphone=(self), geolocation=(self)',
-          },
-        ],
-      },
-      {
-        // Favicon must stay cacheable — the global no-store rule above would
-        // otherwise apply and Google prefers a stable, cacheable favicon.
-        // This rule is defined last so its Cache-Control wins for /favicon.ico.
-        source: '/favicon.ico',
-        headers: [
-          {
-            key: 'Cache-Control',
-            value: 'public, max-age=604800, stale-while-revalidate=86400',
-          },
-          {
-            key: 'Content-Type',
-            value: 'image/x-icon',
-          },
-        ],
-      },
+      }
     ];
   },
 

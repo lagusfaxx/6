@@ -14,11 +14,23 @@ import { asyncHandler } from "../lib/asyncHandler";
 import { profilePageSql, realPageViewSql, realUserSql, staffIdsSql, visitorKeySql } from "../lib/statsFilters";
 import { TZ, resolvePeriod } from "../mcp/helpers";
 import { sourceSql } from "../mcp/stats/core";
+import { livePresence } from "../lib/livePresence";
 
 export const adminInsightsRouter = Router();
 adminInsightsRouter.use("/insights", requireAdmin);
 
 type Range = { from: Date; to: Date };
+
+/**
+ * Consulta con tope de 15 s: si algo se pone lento, se corta en vez de
+ * ocupar la base de datos (y frenar todo el sitio) hasta terminar.
+ */
+function timed<T>(strings: TemplateStringsArray, ...values: unknown[]): Promise<T> {
+  const sql = Prisma.sql(strings, ...(values as any[]));
+  return prisma
+    .$transaction([prisma.$executeRaw`SET LOCAL statement_timeout = '15s'`, prisma.$queryRaw<T>(sql)])
+    .then((r) => r[1] as T);
+}
 const CONTACT_ACTIONS = ["whatsapp_click", "phone_click"];
 
 /** Hora de Chile de una columna guardada en UTC. */
@@ -50,16 +62,22 @@ adminInsightsRouter.get(
   "/insights/live",
   asyncHandler(async (_req, res) => {
     const since = new Date(Date.now() - 5 * 60 * 1000);
-    const rows = await prisma.$queryRaw<{ vkey: string; path: string; device: string | null; logged: boolean }[]>`
+    const rows = await timed<{ vkey: string; path: string; device: string | null; logged: boolean }[]>`
       SELECT DISTINCT ON (${visitorKeySql("pv")}) ${visitorKeySql("pv")} AS vkey, pv."path", pv."device",
         (pv."userId" IS NOT NULL) AS logged
       FROM "PageView" pv
       WHERE pv."createdAt" >= ${since} AND ${realPageViewSql("pv")}
       ORDER BY ${visitorKeySql("pv")}, pv."createdAt" DESC`;
+    // Se juntan las páginas vistas de los últimos 5 min con las señales de
+    // presencia (quien sigue en la misma página: un video, una ficha, el chat).
+    const merged = new Map<string, { path: string; device: string | null; logged: boolean }>();
+    for (const r of rows) merged.set(r.vkey, { path: r.path, device: r.device, logged: r.logged });
+    for (const [k, p] of livePresence()) merged.set(k, { path: p.path, device: p.device, logged: p.logged || Boolean(merged.get(k)?.logged) });
+
     const sections = new Map<string, number>();
     let mobile = 0;
     let logged = 0;
-    for (const r of rows) {
+    for (const r of merged.values()) {
       const s = sectionOf(r.path);
       sections.set(s, (sections.get(s) || 0) + 1);
       if (r.device === "mobile" || r.device === "tablet") mobile++;
@@ -67,7 +85,7 @@ adminInsightsRouter.get(
     }
     res.setHeader("Cache-Control", "no-store");
     res.json({
-      now: rows.length,
+      now: merged.size,
       mobile,
       logged,
       sections: [...sections.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
@@ -81,27 +99,28 @@ adminInsightsRouter.get(
 async function visitsBlock({ from, to }: Range, byHour: boolean) {
   const bucket = byHour ? "hour" : "day";
   const [totals, series, sources, devices, pages] = await Promise.all([
-    prisma.$queryRaw<{ visitantes: number; visitas: number; sesiones: number; fichas: number }[]>`
+    timed<{ visitantes: number; visitas: number; sesiones: number; fichas: number }[]>`
       SELECT COUNT(DISTINCT ${visitorKeySql("pv")})::int AS visitantes, COUNT(*)::int AS visitas,
         COUNT(DISTINCT COALESCE(pv."sessionId", pv."id"::text))::int AS sesiones,
         COUNT(*) FILTER (WHERE ${profilePageSql("pv")})::int AS fichas
       FROM "PageView" pv WHERE pv."createdAt" >= ${from} AND pv."createdAt" < ${to} AND ${realPageViewSql("pv")}`,
-    prisma.$queryRaw<{ t: Date; visitantes: number }[]>`
+    timed<{ t: Date; visitantes: number }[]>`
       SELECT date_trunc(${bucket}, ${local('pv."createdAt"')}) AS t, COUNT(DISTINCT ${visitorKeySql("pv")})::int AS visitantes
       FROM "PageView" pv WHERE pv."createdAt" >= ${from} AND pv."createdAt" < ${to} AND ${realPageViewSql("pv")}
       GROUP BY 1 ORDER BY 1`,
     // Fuente: la de la primera página de cada sesión.
-    prisma.$queryRaw<{ fuente: string; sesiones: number }[]>`
-      WITH s AS (
-        SELECT DISTINCT ON (COALESCE(pv."sessionId", pv."id"::text)) ${sourceSql("pv")} AS fuente
+    timed<{ fuente: string; sesiones: number }[]>`
+      WITH f AS (
+        SELECT DISTINCT ON (COALESCE(pv."sessionId", pv."id"::text))
+          pv."referrer", pv."utmSource", pv."utmMedium", pv."utmCampaign"
         FROM "PageView" pv WHERE pv."createdAt" >= ${from} AND pv."createdAt" < ${to} AND ${realPageViewSql("pv")}
         ORDER BY COALESCE(pv."sessionId", pv."id"::text), pv."createdAt"
-      ) SELECT fuente, COUNT(*)::int AS sesiones FROM s GROUP BY 1 ORDER BY 2 DESC`,
-    prisma.$queryRaw<{ device: string; visitantes: number }[]>`
+      ) SELECT ${sourceSql("f")} AS fuente, COUNT(*)::int AS sesiones FROM f GROUP BY 1 ORDER BY 2 DESC`,
+    timed<{ device: string; visitantes: number }[]>`
       SELECT COALESCE(pv."device", 'desktop') AS device, COUNT(DISTINCT ${visitorKeySql("pv")})::int AS visitantes
       FROM "PageView" pv WHERE pv."createdAt" >= ${from} AND pv."createdAt" < ${to} AND ${realPageViewSql("pv")}
       GROUP BY 1`,
-    prisma.$queryRaw<{ path: string; visitas: number }[]>`
+    timed<{ path: string; visitas: number }[]>`
       SELECT pv."path", COUNT(*)::int AS visitas
       FROM "PageView" pv WHERE pv."createdAt" >= ${from} AND pv."createdAt" < ${to} AND ${realPageViewSql("pv")}
         AND NOT ${profilePageSql("pv")}
@@ -124,22 +143,22 @@ async function contactsBlock({ from, to }: Range, byHour: boolean) {
       ) ua ORDER BY k, ua."createdAt"
     )`;
   const [totals, series, topProfiles, topCities, conversations] = await Promise.all([
-    prisma.$queryRaw<{ contactos: number; perfiles: number }[]>`
+    timed<{ contactos: number; perfiles: number }[]>`
       ${contactCte} SELECT COUNT(*)::int AS contactos, COUNT(DISTINCT c."targetId")::int AS perfiles FROM c`,
-    prisma.$queryRaw<{ t: Date; contactos: number }[]>`
+    timed<{ t: Date; contactos: number }[]>`
       ${contactCte} SELECT date_trunc(${bucket}, ${local('c."createdAt"')}) AS t, COUNT(*)::int AS contactos FROM c GROUP BY 1 ORDER BY 1`,
-    prisma.$queryRaw<{ id: string; username: string; displayName: string | null; avatarUrl: string | null; city: string | null; contactos: number }[]>`
+    timed<{ id: string; username: string; displayName: string | null; avatarUrl: string | null; city: string | null; contactos: number }[]>`
       ${contactCte}
       SELECT u."id", u."username", u."displayName", u."avatarUrl", u."city", COUNT(*)::int AS contactos
       FROM c JOIN "User" u ON u."id"::text = c."targetId"::text
       GROUP BY 1, 2, 3, 4, 5 ORDER BY contactos DESC LIMIT 8`,
-    prisma.$queryRaw<{ city: string; contactos: number }[]>`
+    timed<{ city: string; contactos: number }[]>`
       ${contactCte}
       SELECT COALESCE(NULLIF(btrim(u."city"), ''), 'Sin comuna') AS city, COUNT(*)::int AS contactos
       FROM c JOIN "User" u ON u."id"::text = c."targetId"::text
       GROUP BY 1 ORDER BY 2 DESC LIMIT 8`,
     // Conversaciones nuevas en el chat de UZEED (pares que se escriben por primera vez).
-    prisma.$queryRaw<{ nuevas: number }[]>`
+    timed<{ nuevas: number }[]>`
       WITH m AS (
         SELECT DISTINCT LEAST("fromId", "toId") AS a, GREATEST("fromId", "toId") AS b FROM "Message"
         WHERE "createdAt" >= ${from} AND "createdAt" < ${to}
@@ -155,7 +174,7 @@ async function contactsBlock({ from, to }: Range, byHour: boolean) {
 async function signupsBlock({ from, to }: Range, byHour: boolean) {
   const bucket = byHour ? "hour" : "day";
   const [totals, series] = await Promise.all([
-    prisma.$queryRaw<{ profesionales: number; publicadas: number; clientes: number; otros: number }[]>`
+    timed<{ profesionales: number; publicadas: number; clientes: number; otros: number }[]>`
       SELECT
         COUNT(*) FILTER (WHERE u."profileType" = 'PROFESSIONAL')::int AS profesionales,
         COUNT(*) FILTER (WHERE u."profileType" = 'PROFESSIONAL' AND u."isActive" AND u."isVerified" AND u."riskHoldAt" IS NULL)::int AS publicadas,
@@ -163,7 +182,7 @@ async function signupsBlock({ from, to }: Range, byHour: boolean) {
         COUNT(*) FILTER (WHERE u."profileType" NOT IN ('PROFESSIONAL', 'CLIENT', 'VIEWER'))::int AS otros
       FROM "User" u
       WHERE u."createdAt" >= ${from} AND u."createdAt" < ${to} AND u."deletedAt" IS NULL AND NOT u."adminManaged" AND ${realUserSql("u")}`,
-    prisma.$queryRaw<{ t: Date; profesionales: number; clientes: number }[]>`
+    timed<{ t: Date; profesionales: number; clientes: number }[]>`
       SELECT date_trunc(${bucket}, ${local('u."createdAt"')}) AS t,
         COUNT(*) FILTER (WHERE u."profileType" = 'PROFESSIONAL')::int AS profesionales,
         COUNT(*) FILTER (WHERE u."profileType" IN ('CLIENT', 'VIEWER'))::int AS clientes
@@ -197,9 +216,20 @@ function fill<T extends { t: Date }>(rows: T[], range: Range, byHour: boolean, k
 
 const PERIODS = ["hoy", "7d", "30d", "90d"] as const;
 
+/* Caché corta por periodo: abrir y volver a abrir la página no repite todas
+   las consultas. "Hoy" se refresca cada minuto; el resto cada 5. */
+const insightsCache = new Map<string, { at: number; body: unknown }>();
+const CACHE_MS: Record<string, number> = { hoy: 60_000, "7d": 300_000, "30d": 300_000, "90d": 300_000 };
+
 adminInsightsRouter.get(
   "/insights",
   asyncHandler(async (req, res) => {
+    const key = String(req.query.period || "7d");
+    const hit = insightsCache.get(key);
+    if (hit && Date.now() - hit.at < (CACHE_MS[key] ?? 300_000) && req.query.fresh !== "1") {
+      res.setHeader("Cache-Control", "no-store");
+      return res.json(hit.body);
+    }
     const periodo = (PERIODS as readonly string[]).includes(String(req.query.period)) ? (String(req.query.period) as (typeof PERIODS)[number]) : "7d";
     const p = resolvePeriod({ periodo });
     const cur = { from: p.from, to: p.to };
@@ -220,8 +250,7 @@ adminInsightsRouter.get(
     const cSeries = fill(c.series, cur, byHour, ["contactos"]);
     const sSeries = fill(s.series, cur, byHour, ["profesionales", "clientes"]);
 
-    res.setHeader("Cache-Control", "no-store");
-    res.json({
+    const body = {
       period: { key: periodo, label: p.label, from: p.from, to: p.to, inProgress: p.inProgress, previousLabel: p.previous.label },
       visits: {
         visitors: v.visitantes,
@@ -258,6 +287,9 @@ adminInsightsRouter.get(
         criteria:
           "Sin bots, sin el equipo y sin /admin. Visitantes = navegadores distintos. Contactos = clics a WhatsApp o teléfono, uno por persona, perfil y día. Registros sin perfiles cargados por el equipo.",
       },
-    });
+    };
+    insightsCache.set(periodo, { at: Date.now(), body });
+    res.setHeader("Cache-Control", "no-store");
+    res.json(body);
   }),
 );

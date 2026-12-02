@@ -5,6 +5,7 @@ import { asyncHandler } from "../lib/asyncHandler";
 import { broadcast } from "../realtime/sse";
 import { chileStartOfToday } from "../lib/chileTime";
 import { recordAccountSignal } from "../risk/accountRisk";
+import { notePresence } from "../lib/livePresence";
 
 export const analyticsRouter = Router();
 
@@ -73,10 +74,49 @@ analyticsRouter.post(
       },
     });
 
+    // Presencia en vivo (memoria): el visitante está aquí ahora.
+    const device = deviceFromUserAgent(typeof userAgent === "string" ? userAgent : null);
+    void notePresence({
+      key: clientId(visitorId) || clientId(sessionId),
+      path,
+      device,
+      userId,
+      userAgent: typeof userAgent === "string" ? userAgent : null,
+    });
+
     // Aparato + conexión de la cuenta, para detectar perfiles en serie.
     if (userId) void recordAccountSignal(req, userId, "visit", { visitorId: clientId(visitorId) });
 
     res.json({ ok: true });
+  }),
+);
+
+/* ─── Señal de presencia (cada ~60 s con la pestaña visible) ───
+   Sólo alimenta el contador "en vivo" del panel; no se guarda en la base. */
+
+const heartbeatLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 12,
+  message: { error: "TOO_MANY_REQUESTS" },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+analyticsRouter.post(
+  "/analytics/heartbeat",
+  heartbeatLimiter,
+  asyncHandler(async (req, res) => {
+    const { path, sessionId, visitorId } = req.body ?? {};
+    if (typeof path !== "string" || !path.startsWith("/")) return res.status(400).json({ error: "path required" });
+    const userAgent = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null;
+    await notePresence({
+      key: clientId(visitorId) || clientId(sessionId),
+      path,
+      device: deviceFromUserAgent(userAgent),
+      userId: req.session?.userId || null,
+      userAgent,
+    });
+    res.status(204).end();
   }),
 );
 

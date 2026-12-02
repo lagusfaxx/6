@@ -136,11 +136,11 @@ export default function AdminEstadisticas() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     setBusy(true);
     setError(null);
     try {
-      setData(await apiFetch<Insights>(`/admin/insights?period=${period}`));
+      setData(await apiFetch<Insights>(`/admin/insights?period=${period}${fresh ? "&fresh=1" : ""}`));
     } catch {
       setError("No se pudieron cargar las estadísticas.");
     } finally {
@@ -183,7 +183,7 @@ export default function AdminEstadisticas() {
           </div>
           <button
             type="button"
-            onClick={load}
+            onClick={() => load(true)}
             aria-label="Actualizar"
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] text-white/60"
           >
