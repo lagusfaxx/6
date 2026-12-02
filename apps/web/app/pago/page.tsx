@@ -56,6 +56,8 @@ export default function PagoPage() {
   // Tarifa vigente de la configuración de cobro (nunca un número fijo).
   const billingPublic = useBillingPublic();
   const price = sub?.subscriptionPrice ?? billingPublic?.priceClp ?? 0;
+  // Mientras carga no se inventa un monto: se muestra "…".
+  const priceText = price ? price.toLocaleString("es-CL") : "…";
   const isActive = sub?.isActive;
   const hasPAC = sub?.flowSubscriptionId && sub?.flowSubscriptionStatus === "active";
   const isTrialPeriod = sub?.trialActive && !sub?.membershipActive;
@@ -189,7 +191,7 @@ export default function PagoPage() {
           <div>
             <p className="text-[11px] font-bold uppercase tracking-widest text-fuchsia-400/70 mb-1">Plan Profesional</p>
             <h1 className="text-2xl font-bold tracking-tight">
-              ${price.toLocaleString("es-CL")}
+              ${priceText}
               <span className="text-base font-normal text-white/40 ml-1">CLP/mes</span>
             </h1>
             {isActive && sub?.daysRemaining ? (
@@ -315,7 +317,7 @@ export default function PagoPage() {
                   </p>
                   <p className="mt-1 text-xs text-white/55">
                     Registra tu tarjeta y tu perfil {sub?.needsTrialChoice ? "queda" : "sigue"} gratis hasta el {cardBonusEnds}. El primer cobro de $
-                    {price.toLocaleString("es-CL")} es ese día.{" "}
+                    {priceText} es ese día.{" "}
                     {sub?.needsTrialChoice
                       ? "Puedes cancelar antes sin pagar nada."
                       : "Si cancelas antes, no pagas nada y vuelves a tu prueba normal."}
@@ -358,7 +360,7 @@ export default function PagoPage() {
                       ? sub?.needsTrialChoice
                         ? `Registrar tarjeta y tener ${cardBonusDays} días gratis`
                         : `Registrar tarjeta (+${cardBonusDays} días gratis)`
-                      : `Registrar tarjeta y activar PAC — $${price.toLocaleString("es-CL")}/mes`}
+                      : `Registrar tarjeta y activar PAC — $${priceText}/mes`}
                   </>
                 )}
               </button>
@@ -454,7 +456,7 @@ export default function PagoPage() {
                 {flowBusy ? (
                   <><Loader2 className="h-4 w-4 animate-spin" /> Redirigiendo a Flow...</>
                 ) : (
-                  <><CreditCard className="h-4 w-4" /> Pagar ${price.toLocaleString("es-CL")} con Flow</>
+                  <><CreditCard className="h-4 w-4" /> Pagar ${priceText} con Flow</>
                 )}
               </button>
             </div>
