@@ -30,6 +30,8 @@ RUN pnpm --filter @uzeed/web build
 
 FROM node:20-bookworm-slim AS runtime
 WORKDIR /app
+# curl: lo usa el health check de Coolify (GET /api/health) para no cortar el sitio en los deploys.
+RUN apt-get update -y && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 ENV NODE_PATH=/app/apps/web/node_modules
 ENV PORT=3000
