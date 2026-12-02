@@ -1,5 +1,7 @@
 "use client";
 
+import type React from "react";
+import { TrialText } from "../../../lib/billingPublic";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -32,19 +34,10 @@ type OptionConfig = {
   accent: string;
   iconGradient: string;
   ringColor: string;
-  badge?: { text: string; tone: "promo" };
+  badge?: { text: React.ReactNode; tone: "promo" };
 };
 
-function trialLabel(days: number): string {
-  if (days >= 365)
-    return `${Math.floor(days / 365)} año${Math.floor(days / 365) > 1 ? "s" : ""}`;
-  if (days >= 30)
-    return `${Math.floor(days / 30)} mes${Math.floor(days / 30) > 1 ? "es" : ""}`;
-  return `${days} días`;
-}
 
-const FREE_TRIAL_DAYS = Number(process.env.NEXT_PUBLIC_FREE_TRIAL_DAYS || 90);
-const TRIAL_TEXT = `${trialLabel(FREE_TRIAL_DAYS)} gratis`;
 
 const clientOption: OptionConfig = {
   key: "CLIENT",
@@ -64,7 +57,7 @@ const professionalOption: OptionConfig = {
   accent: "from-fuchsia-500/15 via-pink-500/10 to-rose-500/10",
   iconGradient: "from-fuchsia-400 to-pink-500",
   ringColor: "ring-fuchsia-400/50 border-fuchsia-400/40",
-  badge: { text: TRIAL_TEXT, tone: "promo" },
+  badge: { text: <TrialText />, tone: "promo" },
 };
 
 export default function GoogleTypeChooserClient() {
@@ -201,7 +194,7 @@ export default function GoogleTypeChooserClient() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <Sparkles className="h-3.5 w-3.5 text-amber-300" />
-                      <span className="text-sm font-bold text-white">{TRIAL_TEXT}</span>
+                      <span className="text-sm font-bold text-white"><TrialText /></span>
                     </div>
                     <p className="mt-0.5 text-xs text-white/65 leading-relaxed">
                       Sin tarjeta de crédito. Completa tu perfil (teléfono,

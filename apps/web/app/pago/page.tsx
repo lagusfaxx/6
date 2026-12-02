@@ -8,6 +8,7 @@ import {
   AlertCircle, Shield, Zap, RefreshCw, Landmark, MessageCircle,
 } from "lucide-react";
 import { apiFetch } from "../../lib/api";
+import { useBillingPublic } from "../../lib/billingPublic";
 import useSubscriptionStatus from "../../hooks/useSubscriptionStatus";
 import useMe from "../../hooks/useMe";
 import BankData from "../../components/marketplace/BankData";
@@ -52,7 +53,9 @@ export default function PagoPage() {
   }, []);
 
   const user = me?.user;
-  const price = sub?.subscriptionPrice ?? 45000;
+  // Tarifa vigente de la configuración de cobro (nunca un número fijo).
+  const billingPublic = useBillingPublic();
+  const price = sub?.subscriptionPrice ?? billingPublic?.priceClp ?? 0;
   const isActive = sub?.isActive;
   const hasPAC = sub?.flowSubscriptionId && sub?.flowSubscriptionStatus === "active";
   const isTrialPeriod = sub?.trialActive && !sub?.membershipActive;
