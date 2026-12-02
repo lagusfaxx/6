@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import DirectoryPage from "../../components/DirectoryPage";
 import SeoContent from "../../components/SeoContent";
+import DirectorySkeleton from "../../components/DirectorySkeleton";
 
 export const metadata: Metadata = {
   title: "Masajistas Eróticas en Chile - Masajes Sensuales",
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 export default function MasajistasPage() {
   return (
     <>
-      <Suspense>
+      <Suspense fallback={<DirectorySkeleton />}>
         <DirectoryPage
           key="masajes"
           entityType="professional"

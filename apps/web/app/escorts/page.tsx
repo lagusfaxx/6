@@ -6,6 +6,7 @@ import SeoContent from "../../components/SeoContent";
 import { cleanProfileHref } from "../../lib/profileUrl";
 import { CITY_LANDINGS } from "../../lib/cities";
 import { TAG_LANDINGS, tagLandingHref } from "../../lib/escortSearchLandings";
+import DirectorySkeleton from "../../components/DirectorySkeleton";
 
 const DEFAULT_API = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || "https://api.uzeed.cl";
 
@@ -61,7 +62,7 @@ export default async function EscortsPage() {
 
   return (
     <>
-      <Suspense>
+      <Suspense fallback={<DirectorySkeleton />}>
         <DirectoryPage
           key="escort"
           entityType="professional"

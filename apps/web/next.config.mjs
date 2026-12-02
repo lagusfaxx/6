@@ -36,7 +36,10 @@ const nextConfig = {
         hostname: "api.uzeed.cl",
       },
     ],
-    formats: ["image/avif", "image/webp"],
+    // Sólo WebP: AVIF pesa un poco menos pero cuesta varias veces más CPU
+    // generarlo, y después de cada deploy se regeneran todas las fotos
+    // (perfiles, historias). WebP no carga el servidor.
+    formats: ["image/webp"],
     deviceSizes: [640, 750, 828, 1080, 1200],
     imageSizes: [64, 128, 256, 384],
     minimumCacheTTL: 2592000, // 30 days

@@ -1007,7 +1007,11 @@ profileRouter.post(
     let optimizedFilename: string;
     try {
       await validateUploadedFile(req.file, "image");
-      optimizedFilename = await optimizeUploadedImage(req.file, "avatar");
+      /* Mismo tamaño que la galería (hasta 1200 px), no "avatar" (256 px):
+         la foto de perfil también es la de la tarjeta del listado cuando no
+         hay portada, y a 256 px se veía borrosa estirada al ancho de la
+         tarjeta. Los círculos chicos la piden achicada a la web. */
+      optimizedFilename = await optimizeUploadedImage(req.file, "gallery");
     } catch (err) {
       await discardUploadedFile(req.file);
       const failure = describeUploadFailure(err);

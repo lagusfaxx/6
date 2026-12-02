@@ -17,7 +17,7 @@
 import Link from "next/link";
 import { useRef, useState, type MouseEvent, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
-import { resolveMediaUrl } from "../../lib/api";
+import { resolveMediaUrl, optimizedImgProps } from "../../lib/api";
 import { hasVerifiedBadge } from "../../lib/systemBadges";
 import VerifiedTick from "../VerifiedTick";
 import useFavorites from "../../hooks/useFavorites";
@@ -245,14 +245,18 @@ export default function ProfileCard({
       ) : (
         <img
           key={current.url}
-          src={current.url}
+          {...optimizedImgProps(current.url, {
+            widths: [384, 640, 828],
+            sizes: "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw",
+            // Si tampoco carga la original, el logo (como antes).
+            onFinalError: (img) => {
+              img.src = "/brand/isotipo-new.png";
+            },
+          })}
           alt={p.displayName}
           className={`absolute inset-0 h-full w-full object-cover ${expired ? "opacity-60 grayscale" : ""}`}
           loading={eager ? "eager" : "lazy"}
           decoding="async"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).src = "/brand/isotipo-new.png";
-          }}
         />
       )}
 
