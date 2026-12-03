@@ -144,7 +144,11 @@ export function unitDays(unit: PlanUnit) {
   return unit === "semana" ? 7 : 30;
 }
 
-/* ── Inventario: visitas reales de los últimos 30 días ─────────────────── */
+/* ── Inventario: visitas reales ─────────────────────────────────────────
+ * El tráfico viene creciendo rápido: el promedio de 30 días se queda corto.
+ * Para las vistas se usa el ritmo de los últimos 7 días llevado a un mes (o
+ * el de 30 días, si es mayor). Los tramos de precio por comuna siguen con
+ * los 30 días, para que el precio no salte con una semana buena. */
 
 export type Inventory = {
   /** Páginas vistas al mes por sección. */
@@ -157,8 +161,10 @@ export type Inventory = {
   contactos: number;
   /** % de páginas vistas desde un teléfono. */
   movilPct: number;
-  /** Visitas al mes a /escorts/{comuna} (y masajistas, hombres, trans). */
+  /** Visitas al mes a /escorts/{comuna} (y masajistas, hombres, trans), al ritmo actual. */
   comunas: Record<string, number>;
+  /** Las mismas visitas en los últimos 30 días: definen el tramo de precio. */
+  comunasPrecio: Record<string, number>;
   updatedAt: string;
 };
 
@@ -173,19 +179,24 @@ const COMUNA_RE = "^/(?:escorts|masajistas|hombres|trans)/([a-z0-9-]+)$";
 
 async function computeInventory(): Promise<Inventory> {
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const since7 = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const [sections, comunas, contactos] = await Promise.all([
-    prisma.$queryRaw<{ listados: bigint; fichas: bigint; home: bigint; personas: bigint; total: bigint; movil: bigint }[]>`
+    prisma.$queryRaw<{ listados: bigint; fichas: bigint; home: bigint; listados7: bigint; fichas7: bigint; home7: bigint; personas: bigint; total: bigint; movil: bigint }[]>`
       SELECT
         count(*) FILTER (WHERE pv."path" ~ ${LISTING_RE}) AS listados,
         count(*) FILTER (WHERE pv."path" ~ ${PROFILE_RE}) AS fichas,
         count(*) FILTER (WHERE pv."path" = '/') AS home,
+        count(*) FILTER (WHERE pv."createdAt" >= ${since7} AND pv."path" ~ ${LISTING_RE}) AS listados7,
+        count(*) FILTER (WHERE pv."createdAt" >= ${since7} AND pv."path" ~ ${PROFILE_RE}) AS fichas7,
+        count(*) FILTER (WHERE pv."createdAt" >= ${since7} AND pv."path" = '/') AS home7,
         count(DISTINCT pv."visitorId") AS personas,
         count(*) AS total,
         count(*) FILTER (WHERE pv."device" = 'mobile') AS movil
       FROM "PageView" pv
       WHERE pv."createdAt" >= ${since} AND ${realPageViewSql("pv")}`,
-    prisma.$queryRaw<{ slug: string; views: bigint }[]>`
-      SELECT substring(pv."path" from ${COMUNA_RE}) AS slug, count(*) AS views
+    prisma.$queryRaw<{ slug: string; views: bigint; views7: bigint }[]>`
+      SELECT substring(pv."path" from ${COMUNA_RE}) AS slug, count(*) AS views,
+        count(*) FILTER (WHERE pv."createdAt" >= ${since7}) AS views7
       FROM "PageView" pv
       WHERE pv."createdAt" >= ${since} AND pv."path" ~ ${COMUNA_RE} AND ${realPageViewSql("pv")}
       GROUP BY 1`,
@@ -195,16 +206,24 @@ async function computeInventory(): Promise<Inventory> {
       WHERE ua."createdAt" >= ${since} AND ua."action" IN ('whatsapp_click', 'phone_click')`.catch(() => [{ n: BigInt(0) }]),
   ]);
   const s = sections[0];
+  /** Al mes, al ritmo de la última semana (o el de 30 días si es mayor). */
+  const pace = (n30: unknown, n7: unknown) => Math.max(Number(n30 ?? 0), Math.round((Number(n7 ?? 0) * 30) / 7));
   const bySlug: Record<string, number> = {};
-  for (const r of comunas) if (r.slug) bySlug[r.slug] = (bySlug[r.slug] || 0) + Number(r.views);
+  const bySlug30: Record<string, number> = {};
+  for (const r of comunas) {
+    if (!r.slug) continue;
+    bySlug[r.slug] = (bySlug[r.slug] || 0) + pace(r.views, r.views7);
+    bySlug30[r.slug] = (bySlug30[r.slug] || 0) + Number(r.views);
+  }
   return {
-    listados: Number(s?.listados ?? 0),
-    fichas: Number(s?.fichas ?? 0),
-    home: Number(s?.home ?? 0),
+    listados: pace(s?.listados, s?.listados7),
+    fichas: pace(s?.fichas, s?.fichas7),
+    home: pace(s?.home, s?.home7),
     personas: Number(s?.personas ?? 0),
     contactos: Number(contactos[0]?.n ?? 0),
     movilPct: Number(s?.total) ? Math.round((Number(s?.movil) / Number(s?.total)) * 100) : 0,
     comunas: bySlug,
+    comunasPrecio: bySlug30,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -221,7 +240,7 @@ export async function getInventory(): Promise<Inventory> {
       .catch((err) => {
         console.error("[ads] inventario no disponible", err?.message || err);
         if (inventoryCache) return inventoryCache.value;
-        return { listados: 0, fichas: 0, home: 0, personas: 0, contactos: 0, movilPct: 0, comunas: {}, updatedAt: new Date().toISOString() };
+        return { listados: 0, fichas: 0, home: 0, personas: 0, contactos: 0, movilPct: 0, comunas: {}, comunasPrecio: {}, updatedAt: new Date().toISOString() };
       })
       .finally(() => {
         inventoryInflight = null;
@@ -337,7 +356,7 @@ export async function quote(
   let perUnit = plan.priceClp;
   if (plan.needsZone) {
     const inv = await getInventory();
-    perUnit = zones.reduce((sum, z) => sum + comunaPrice(inv.comunas[z] || 0, tiers), 0);
+    perUnit = zones.reduce((sum, z) => sum + comunaPrice(inv.comunasPrecio[z] || 0, tiers), 0);
   }
   return { plan, priceClp: perUnit * units, days: unitDays(plan.unit) * units };
 }

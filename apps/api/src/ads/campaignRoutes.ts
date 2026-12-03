@@ -218,7 +218,7 @@ adCampaignRouter.get(
           return {
             slug,
             views,
-            priceClp: comunaPrice(views, tiers),
+            priceClp: comunaPrice(inv.comunasPrecio[slug] || 0, tiers),
             taken: taken.includes(slug),
             estimate: estimate(plan, inv, 30, [slug]),
           };

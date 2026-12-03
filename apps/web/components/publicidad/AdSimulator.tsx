@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, Eye, MapPin, MousePointerClick } from "lucide-react";
+import { ArrowRight, Eye, MapPin } from "lucide-react";
 import { PLAN_WHERE, clp, num, unitLabel, type AdPlansData } from "../../lib/adPlans";
 
 /**
  * Simulador de la landing /publicidad: elige plan, duración y (si aplica)
- * comunas, y muestra precio, vistas y clicks estimados con el tráfico real
- * de los últimos 30 días. Todo se calcula aquí con los datos de /ads/plans.
+ * comunas, y muestra precio y vistas estimadas con el tráfico real
+ * (ritmo de la última semana). Todo se calcula aquí con los datos de /ads/plans.
  */
 export default function AdSimulator({ data }: { data: AdPlansData }) {
   const [code, setCode] = useState(data.plans.find((p) => p.code === "COMUNA") ? "COMUNA" : data.plans[0]?.code);
@@ -23,15 +23,13 @@ export default function AdSimulator({ data }: { data: AdPlansData }) {
       const chosen = data.comunas.filter((c) => zones.includes(c.slug));
       const price = chosen.reduce((s, c) => s + c.priceClp, 0) * units;
       const views = chosen.reduce((s, c) => s + c.estimate.views, 0) * units;
-      return { price, views, low: Math.round(views * data.ctrRange.low), high: Math.round(views * data.ctrRange.high) };
+      return { price, views };
     }
     const e = plan.estimate;
     const views = (e?.views ?? 0) * units;
     return {
       price: plan.priceClp * units,
       views,
-      low: Math.round(views * data.ctrRange.low),
-      high: Math.round(views * data.ctrRange.high),
     };
   }, [plan, zones, units, data]);
 
@@ -117,19 +115,10 @@ export default function AdSimulator({ data }: { data: AdPlansData }) {
           <p className="text-[12px] text-white/45">
             {units} {unitLabel(plan.unit, units)}
           </p>
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-white/[0.04] p-3">
-              <Eye className="h-4 w-4 text-fuchsia-300" />
-              <p className="mt-1 text-xl font-bold">~{num(result.views)}</p>
-              <p className="text-[11px] text-white/45">vistas</p>
-            </div>
-            <div className="rounded-xl bg-white/[0.04] p-3">
-              <MousePointerClick className="h-4 w-4 text-fuchsia-300" />
-              <p className="mt-1 text-xl font-bold">
-                {num(result.low)}–{num(result.high)}
-              </p>
-              <p className="text-[11px] text-white/45">clicks</p>
-            </div>
+          <div className="mt-5 rounded-xl bg-white/[0.04] p-3">
+            <Eye className="h-4 w-4 text-fuchsia-300" />
+            <p className="mt-1 text-xl font-bold">~{num(result.views)}</p>
+            <p className="text-[11px] text-white/45">vistas de tu banner · los clicks dependen de él</p>
           </div>
 
         </div>
@@ -137,7 +126,7 @@ export default function AdSimulator({ data }: { data: AdPlansData }) {
           <Link href={crearHref} className="btn-primary w-full justify-center px-5 py-3 text-[15px]">
             Crear mi campaña <ArrowRight className="ml-2 h-4 w-4" />
           </Link>
-          <p className="mt-2 text-center text-[11px] text-white/35">Estimación según los últimos 30 días.</p>
+          <p className="mt-2 text-center text-[11px] text-white/35">Estimación al ritmo de visitas de la última semana.</p>
         </div>
       </div>
     </div>

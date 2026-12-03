@@ -152,7 +152,7 @@ export default async function PublicidadPage() {
               </div>
             ))}
           </div>
-          <p className="mt-2 text-center text-[11px] text-white/35">Últimos 30 días</p>
+          <p className="mt-2 text-center text-[11px] text-white/35">Páginas vistas al ritmo actual; personas y contactos, últimos 30 días</p>
         </section>
       )}
 
