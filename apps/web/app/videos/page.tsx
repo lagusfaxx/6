@@ -9,8 +9,7 @@ import {
 
 type SP = { page?: string; sort?: string };
 
-export async function generateMetadata(props: { searchParams: Promise<SP> }): Promise<Metadata> {
-  const searchParams = await props.searchParams;
+export function generateMetadata({ searchParams }: { searchParams: SP }): Metadata {
   const page = parsePageParam(searchParams.page);
   const title = page > 1 ? `Videos porno gratis – página ${page}` : "Videos porno gratis: porno chileno, casero y latino XXX";
   const description =
@@ -26,8 +25,7 @@ export async function generateMetadata(props: { searchParams: Promise<SP> }): Pr
   };
 }
 
-export default async function VideosPage(props: { searchParams: Promise<SP> }) {
-  const searchParams = await props.searchParams;
+export default async function VideosPage({ searchParams }: { searchParams: SP }) {
   const page = parsePageParam(searchParams.page);
   const sort = parseSortParam(searchParams.sort);
   const [data, albums] = await Promise.all([

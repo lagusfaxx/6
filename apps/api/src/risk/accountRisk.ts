@@ -55,10 +55,11 @@ export function visitorIdFromRequest(req: Request, bodyValue?: unknown): string 
   return cleanVisitorId(req.headers["x-uzeed-vid"]) || cleanVisitorId(bodyValue);
 }
 
-/* req.ip ya es la IP real (lib/clientIp.ts): las cabeceras sueltas
-   (CF-Connecting-IP, X-Forwarded-For) las puede inventar quien entre
-   directo al servidor. */
 function clientIp(req: Request): string | null {
+  const cf = req.headers["cf-connecting-ip"];
+  if (typeof cf === "string" && cf.trim()) return cf.trim();
+  const fwd = req.headers["x-forwarded-for"];
+  if (typeof fwd === "string" && fwd.trim()) return fwd.split(",")[0].trim();
   return req.ip || null;
 }
 
