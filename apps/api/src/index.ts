@@ -77,7 +77,7 @@ import { createMcpOAuthRouter } from "./mcp/oauth/routes";
 import { prepareMcpDatabase } from "./mcp/boot";
 import { mcpAdminRouter } from "./mcp/adminRoutes";
 import { prisma } from "./db";
-import { requireAuth } from "./auth/middleware";
+import { requireAdmin, requireAuth } from "./auth/middleware";
 import { startWorker } from "./worker";
 import { uploadsS3Fallback } from "./storage/s3Serve";
 import { startS3Mirror } from "./storage/s3Mirror";
@@ -221,6 +221,17 @@ app.use("/", privacyRouter);
 app.use(requireAuth);
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
+/* Para comprobar tras un deploy qué IP ve la API (sólo administrador). */
+app.get("/admin/debug/ip", requireAdmin, (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    ipReal: req.ip,
+    ipAnterior: (req as any).proxyIp ?? null,
+    cfConnectingIp: req.headers["cf-connecting-ip"] ?? null,
+    xForwardedFor: req.headers["x-forwarded-for"] ?? null,
+    conexion: req.socket?.remoteAddress ?? null,
+  });
+});
 app.get("/ready", async (_req, res) => {
   try {
     await prisma.$queryRawUnsafe("SELECT 1");

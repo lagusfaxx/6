@@ -76,7 +76,14 @@ export function resolveClientIp(req: Request): string | null {
       break;
     }
   }
-  if (!edge) return chain[0] || null; // todo privado: tráfico interno (pruebas, health checks)
+  if (!edge) {
+    // Toda la cadena es interna: o es tráfico propio (health checks, pruebas)
+    // o Cloudflare llega por un túnel interno. Si viene CF-Connecting-IP se usa
+    // esa (sólo puede ponerla algo de dentro de la red); si no, la interna.
+    // Nunca se deja a todo el mundo con la misma IP: el límite general de la
+    // API (600/min) bloquearía el sitio entero.
+    return normalizeIp(req.headers["cf-connecting-ip"]) || chain[0] || null;
+  }
   if (isCloudflareIp(edge)) return normalizeIp(req.headers["cf-connecting-ip"]) || edge;
   return edge;
 }
