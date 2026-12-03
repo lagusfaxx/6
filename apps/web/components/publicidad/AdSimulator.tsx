@@ -8,7 +8,7 @@ import { PLAN_WHERE, clp, num, unitLabel, type AdPlansData } from "../../lib/adP
 /**
  * Simulador de la landing /publicidad: elige plan, duración y (si aplica)
  * comunas, y muestra precio, vistas y clicks estimados con el tráfico real
- * de los últimos 30 días. Todo se calcula aquí con los datos de /ads/plans.
+ * (ritmo de la última semana). Todo se calcula aquí con los datos de /ads/plans.
  */
 export default function AdSimulator({ data }: { data: AdPlansData }) {
   const [code, setCode] = useState(data.plans.find((p) => p.code === "COMUNA") ? "COMUNA" : data.plans[0]?.code);
@@ -137,7 +137,7 @@ export default function AdSimulator({ data }: { data: AdPlansData }) {
           <Link href={crearHref} className="btn-primary w-full justify-center px-5 py-3 text-[15px]">
             Crear mi campaña <ArrowRight className="ml-2 h-4 w-4" />
           </Link>
-          <p className="mt-2 text-center text-[11px] text-white/35">Estimación según los últimos 30 días.</p>
+          <p className="mt-2 text-center text-[11px] text-white/35">Estimación al ritmo de visitas de la última semana.</p>
         </div>
       </div>
     </div>
