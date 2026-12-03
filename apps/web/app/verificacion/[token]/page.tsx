@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, CheckCircle2, Loader2, RefreshCw, ShieldCheck, X } from "lucide-react";
+import { useParams } from "next/navigation";
 import { getApiBase } from "../../../lib/api";
 
 type LinkState = {
@@ -24,8 +25,9 @@ const POSE_COPY: Record<string, { title: string; hint: string }> = {
  * WhatsApp, sin sesión: la profesional suele estar en otro teléfono y pedirle
  * que inicie sesión aquí haría que la mitad abandone.
  */
-export default function FaceVerificationPage({ params }: { params: { token: string } }) {
-  const token = params.token;
+export default function FaceVerificationPage() {
+  // useParams: en Next 15 los params de una página de cliente llegan como Promise.
+  const { token } = useParams<{ token: string }>();
 
   const [link, setLink] = useState<LinkState | null>(null);
   const [loading, setLoading] = useState(true);

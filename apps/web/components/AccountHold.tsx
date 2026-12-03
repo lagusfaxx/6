@@ -72,6 +72,8 @@ export function AccountHoldScreen() {
     return (
       <Shell icon={<ShieldAlert className="h-6 w-6 text-emerald-300" />} title="Tu cuenta está activa">
         <p className="mt-2 text-sm text-white/60">Tu verificación fue aprobada. Ya puedes usar UZEED con normalidad.</p>
+        {/* Recarga completa a propósito: vuelve a cargar la cuenta ya liberada. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a
           href="/"
           className="mt-5 flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-3.5 text-sm font-semibold text-white"

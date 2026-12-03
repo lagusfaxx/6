@@ -102,7 +102,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/moteles/") ||
     pathname.startsWith("/motel/") ||
     /* Landings para dueños de moteles: la flecha flotante tapaba la etiqueta. */
-    ["/publicar-motel", "/reservas-online-motel", "/publicidad-para-moteles"].includes(pathname);
+    ["/publicar-motel", "/reservas-online-motel", "/publicidad-para-moteles", "/publicidad"].includes(pathname) ||
+    /* Publicidad: crear y panel traen su propio enlace para volver. */
+    pathname.startsWith("/publicidad/");
 
   // Dashboard routes: hide main header/nav so the Creator Studio has its own layout
   const isDashboardRoute = pathname.startsWith("/dashboard");

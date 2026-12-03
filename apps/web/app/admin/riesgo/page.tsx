@@ -195,6 +195,24 @@ export default function AdminRiskPage() {
     }
   }
 
+  /* Liberar una cuenta retenida (por error o porque ya se comprobó que es real):
+     vuelve a publicarse y sale de la cola. */
+  async function releaseUser(u: SearchUser) {
+    if (!window.confirm(`¿Liberar a ${u.displayName || u.username} (@${u.username})? Su perfil vuelve a publicarse.`)) return;
+    setHoldingId(u.id);
+    setError(null);
+    try {
+      await apiFetch(`/admin/risk/users/${u.id}/review`, { method: "POST", body: JSON.stringify({ action: "approve" }) });
+      setSuccess(`@${u.username} liberada y publicada.`);
+      setFound((list) => list?.map((x) => (x.id === u.id ? { ...x, riskHoldAt: null, isActive: true } : x)) ?? null);
+      load();
+    } catch (err: any) {
+      setError(err?.body?.message || "No se pudo liberar.");
+    } finally {
+      setHoldingId(null);
+    }
+  }
+
   async function review(u: RiskUser, action: "approve" | "block" | "block_linked") {
     if (action === "block_linked" && !window.confirm(`¿Retener a @${u.username} y a todas sus cuentas del mismo aparato o correo? Se ocultan, deben verificarse y les llega un correo.`)) return;
     setBusyId(u.id);
@@ -304,15 +322,27 @@ export default function AdminRiskPage() {
                       {u.city ? `${u.city} · ` : ""}registrada {fmtDate(u.createdAt)}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => holdUser(u)}
-                    disabled={Boolean(u.riskHoldAt) || holdingId === u.id}
-                    className="flex shrink-0 items-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-40"
-                  >
-                    {holdingId === u.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
-                    {u.riskHoldAt ? "Retenida" : "Retener"}
-                  </button>
+                  {u.riskHoldAt ? (
+                    <button
+                      type="button"
+                      onClick={() => releaseUser(u)}
+                      disabled={holdingId === u.id}
+                      className="flex shrink-0 items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20 disabled:opacity-40"
+                    >
+                      {holdingId === u.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                      Liberar
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => holdUser(u)}
+                      disabled={holdingId === u.id}
+                      className="flex shrink-0 items-center gap-1.5 rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-40"
+                    >
+                      {holdingId === u.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />}
+                      Retener
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

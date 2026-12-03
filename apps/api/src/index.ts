@@ -44,6 +44,7 @@ import { creatorRouter } from "./creator/routes";
 import { billingRouter } from "./billing/routes";
 import { promoRouter } from "./promo/routes";
 import { adsRouter } from "./ads/routes";
+import { adCampaignRouter } from "./ads/campaignRoutes";
 import { notificationsRouter } from "./notifications/routes";
 import { whatsappWebhookRouter } from "./notifications/whatsappWebhook";
 import { realtimeRouter } from "./realtime/routes";
@@ -76,16 +77,20 @@ import { createMcpOAuthRouter } from "./mcp/oauth/routes";
 import { prepareMcpDatabase } from "./mcp/boot";
 import { mcpAdminRouter } from "./mcp/adminRoutes";
 import { prisma } from "./db";
-import { requireAuth } from "./auth/middleware";
+import { requireAdmin, requireAuth } from "./auth/middleware";
 import { startWorker } from "./worker";
 import { uploadsS3Fallback } from "./storage/s3Serve";
 import { startS3Mirror } from "./storage/s3Mirror";
 import { getBillingSettings } from "./lib/billingSettings";
 import { initBaileys } from "./notifications/whatsappBaileys";
 import { cleanupUploadsOnError, isServableUploadExt } from "./lib/uploadFilename";
+import { realClientIp } from "./lib/clientIp";
 
 const app = express();
 app.set("trust proxy", 1);
+// IP real del visitante (Cloudflare → Traefik → API), antes de cualquier
+// límite de intentos: ver lib/clientIp.ts.
+app.use(realClientIp);
 
 // gzip compression — reduce response size ~10x for JSON
 app.use(compression());
@@ -216,6 +221,17 @@ app.use("/", privacyRouter);
 app.use(requireAuth);
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
+/* Para comprobar tras un deploy qué IP ve la API (sólo administrador). */
+app.get("/admin/debug/ip", requireAdmin, (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    ipReal: req.ip,
+    ipAnterior: (req as any).proxyIp ?? null,
+    cfConnectingIp: req.headers["cf-connecting-ip"] ?? null,
+    xForwardedFor: req.headers["x-forwarded-for"] ?? null,
+    conexion: req.socket?.remoteAddress ?? null,
+  });
+});
 app.get("/ready", async (_req, res) => {
   try {
     await prisma.$queryRawUnsafe("SELECT 1");
@@ -305,6 +321,7 @@ app.use("/", creatorRouter);
 app.use("/", billingRouter);
 app.use("/", promoRouter);
 app.use("/", adsRouter);
+app.use("/", adCampaignRouter);
 app.use("/", notificationsRouter);
 app.use("/", whatsappWebhookRouter);
 app.use("/", realtimeRouter);

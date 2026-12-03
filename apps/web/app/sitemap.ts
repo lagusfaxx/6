@@ -246,6 +246,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     add(`/${landing.slug}`, "weekly", 0.85);
   }
 
+  // Comercios que quieren anunciarse (banners de publicidad directa).
+  add("/publicidad", "weekly", 0.85);
+
   // ── Registro (indexable para captar profesionales) ──
   add("/register", "weekly", 0.7);
   // /register?type=PROFESSIONAL declara canonical /register: no va al sitemap.

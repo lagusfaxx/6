@@ -679,3 +679,25 @@ export async function sendAccountHoldEmail(email: string, displayName: string | 
   );
   await send(email, "Tu cuenta necesita verificación — UZEED", html);
 }
+
+/* ─── Publicidad: avisos al anunciante ─── */
+
+/** Aviso de una campaña de publicidad (aprobada, rechazada, activa). */
+export async function sendAdCampaignEmail(
+  email: string,
+  displayName: string | null,
+  title: string,
+  message: string,
+  path: string,
+) {
+  const name = esc(displayName || "");
+  const html = wrapEmail(
+    esc(title),
+    [
+      paragraph(name ? `Hola ${name},` : "Hola,"),
+      paragraph(esc(message).replace(/\n/g, "<br/>")),
+      ctaButton("Ver mi campaña", `${config.appUrl.replace(/\/$/, "")}${path}`),
+    ].join(""),
+  );
+  await send(email, `${title} — UZEED Publicidad`, html);
+}

@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { activateCampaign } from "../ads/campaignRoutes";
 import { Router } from "express";
 import { requireAuth, requireAdmin } from "../auth/middleware";
 import { asyncHandler } from "../lib/asyncHandler";
@@ -849,6 +850,22 @@ plansRouter.post("/webhooks/flow/payment", asyncHandler(async (req, res) => {
       });
       invalidateBoostCache();
       console.log("[flow webhook] PROMO_PURCHASE aplicado", { userId: intent.subscriberId, intentId: intent.id, code: product.code });
+    } else if (intent.purpose === "AD_CAMPAIGN") {
+      // ── Publicidad directa: la campaña aprobada sale al aire ──
+      let campaignId = "";
+      try {
+        campaignId = String(JSON.parse(intent.notes || "{}").campaignId || "");
+      } catch {}
+      const marked = await prisma.paymentIntent.updateMany({
+        where: { id: intent.id, status: { not: "PAID" } },
+        data: { status: "PAID", paidAt: new Date(), providerPaymentId: token },
+      });
+      if (marked.count === 1 && campaignId) {
+        await activateCampaign(campaignId, "FLOW", intent.id);
+        console.log("[flow webhook] AD_CAMPAIGN activada", { intentId: intent.id, campaignId });
+      } else if (!campaignId) {
+        console.error("[flow webhook] AD_CAMPAIGN sin campaña — revisar a mano", { intentId: intent.id });
+      }
     } else if (intent.purpose === "UMATE_PLAN") {
       // ── U-Mate plan subscription ──
       const notes = JSON.parse(intent.notes || "{}");
