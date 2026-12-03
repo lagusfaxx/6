@@ -19,13 +19,15 @@ type Channel = {
   totalViews: number;
 };
 type ChannelResponse = { channel: Channel; videos: TubeItem[]; page: number; hasMore: boolean };
-type Props = { params: { username: string }; searchParams: { page?: string } };
+type Props = { params: Promise<{ username: string }>; searchParams: Promise<{ page?: string }> };
 
 function load(username: string, page: number) {
   return tubeServerFetch<ChannelResponse>(`/tube/channel/${encodeURIComponent(username)}${page > 1 ? `?page=${page}` : ""}`, 300);
 }
 
-export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const page = parsePageParam(searchParams.page);
   const data = await load(params.username, page);
   if (!data) return { title: "Canal no encontrado", robots: { index: false } };
@@ -40,7 +42,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   };
 }
 
-export default async function ChannelPage({ params, searchParams }: Props) {
+export default async function ChannelPage(props: Props) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const page = parsePageParam(searchParams.page);
   const data = await load(params.username, page);
   if (!data) notFound();

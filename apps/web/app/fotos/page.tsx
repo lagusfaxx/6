@@ -16,7 +16,8 @@ const href = (p: { page?: number; sort?: string }) => {
   return `/fotos${s ? `?${s}` : ""}`;
 };
 
-export function generateMetadata({ searchParams }: { searchParams: SP }): Metadata {
+export async function generateMetadata(props: { searchParams: Promise<SP> }): Promise<Metadata> {
+  const searchParams = await props.searchParams;
   const page = parsePageParam(searchParams.page);
   const title = page > 1 ? `Fotos porno gratis – página ${page}` : "Fotos porno gratis – álbumes de chicas reales";
   const description = "Álbumes de fotos porno gratis: chicas reales, amateurs y modelos verificadas. Nuevos álbumes cada día en UZEED Hot.";
@@ -29,7 +30,8 @@ export function generateMetadata({ searchParams }: { searchParams: SP }): Metada
   };
 }
 
-export default function FotosPage({ searchParams }: { searchParams: SP }) {
+export default async function FotosPage(props: { searchParams: Promise<SP> }) {
+  const searchParams = await props.searchParams;
   const page = parsePageParam(searchParams.page);
   const sort = parseSortParam(searchParams.sort);
   return (

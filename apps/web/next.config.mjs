@@ -111,7 +111,7 @@ const nextConfig = {
       },
       {
         // Next.js image optimization cache
-        source: '/_next/image:path*',
+        source: '/_next/image',
         headers: [
           {
             key: 'Cache-Control',

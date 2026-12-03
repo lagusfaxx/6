@@ -9,7 +9,7 @@ import PhotoGallery from "../../../../components/tube/photos/PhotoGallery";
 import { jsonLdString } from "../../../../lib/jsonLd";
 import { SITE_URL, albumHref, slugify, tubeServerFetch, type AlbumDetail, type AlbumItem } from "../../../../lib/tube";
 
-type Props = { params: { id: string; slug: string } };
+type Props = { params: Promise<{ id: string; slug: string }> };
 
 export const revalidate = 1800;
 
@@ -20,7 +20,8 @@ function description(a: AlbumDetail): string {
   return `${a.title}: álbum de ${a.photos.length} fotos${a.uploader ? ` de ${a.uploader.username}` : ""}${tags ? ` · ${tags}` : ""}. Míralas gratis en UZEED Fotos.`.slice(0, 158);
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const data = await load(params.id);
   if (!data) return { title: "Álbum no encontrado", robots: { index: false } };
   const a = data.album;
@@ -38,7 +39,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function AlbumPage({ params }: Props) {
+export default async function AlbumPage(props: Props) {
+  const params = await props.params;
   const data = await load(params.id);
   if (!data) notFound();
   const a = data.album;

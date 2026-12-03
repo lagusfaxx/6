@@ -7,7 +7,7 @@ import {
   TUBE_CATEGORIES, findTubeCategory, listQuery, parsePageParam, parseSortParam, tubeServerFetch, type AlbumItem, type TubeListResponse,
 } from "../../../../lib/tube";
 
-type Props = { params: { slug: string }; searchParams: { page?: string; sort?: string } };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ page?: string; sort?: string }> };
 
 export const revalidate = 600;
 
@@ -15,7 +15,9 @@ export function generateStaticParams() {
   return TUBE_CATEGORIES.map((c) => ({ slug: c.slug }));
 }
 
-export function generateMetadata({ params, searchParams }: Props): Metadata {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const cat = findTubeCategory(params.slug);
   if (!cat) return { title: "Categoría no encontrada", robots: { index: false } };
   const page = parsePageParam(searchParams.page);
@@ -30,7 +32,9 @@ export function generateMetadata({ params, searchParams }: Props): Metadata {
   };
 }
 
-export default async function CategoryPage({ params, searchParams }: Props) {
+export default async function CategoryPage(props: Props) {
+  const params = await props.params;
+  const searchParams = await props.searchParams;
   const cat = findTubeCategory(params.slug);
   if (!cat) notFound();
   const page = parsePageParam(searchParams.page);

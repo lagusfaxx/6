@@ -1,5 +1,6 @@
 import ForumFeed from "../../_components/ForumFeed";
 
-export default function CategoryPage({ params }: { params: { slug: string } }) {
+export default async function CategoryPage(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   return <ForumFeed initialCategory={decodeURIComponent(params.slug)} />;
 }
