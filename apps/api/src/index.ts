@@ -84,9 +84,13 @@ import { startS3Mirror } from "./storage/s3Mirror";
 import { getBillingSettings } from "./lib/billingSettings";
 import { initBaileys } from "./notifications/whatsappBaileys";
 import { cleanupUploadsOnError, isServableUploadExt } from "./lib/uploadFilename";
+import { realClientIp } from "./lib/clientIp";
 
 const app = express();
 app.set("trust proxy", 1);
+// IP real del visitante (Cloudflare → Traefik → API), antes de cualquier
+// límite de intentos: ver lib/clientIp.ts.
+app.use(realClientIp);
 
 // gzip compression — reduce response size ~10x for JSON
 app.use(compression());

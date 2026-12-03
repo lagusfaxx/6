@@ -45,8 +45,11 @@ function buildAllowlist(): BlockList | null {
 }
 const allowlist = buildAllowlist();
 
-function ipAllowed(ip: string | undefined): boolean {
+function ipAllowed(ip: string | undefined, alt?: string | undefined): boolean {
   if (!allowlist) return true;
+  // La IP real del visitante o la que se usaba antes (por si la lista se
+  // armó con esa): así un cambio en cómo se calcula la IP no corta el acceso.
+  if (alt && alt !== ip && ipAllowed(alt)) return true;
   if (!ip) return false;
   const plain = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
   const type = isIP(plain) === 6 ? "ipv6" : "ipv4";
@@ -98,7 +101,7 @@ function unauthorized(res: Response, error: "invalid_token" | undefined) {
 function gate(req: Request, res: Response, next: NextFunction) {
   if (!mcpEnabled()) return res.status(404).json({ error: "MCP_DISABLED" });
   const ip = req.ip || "desconocida";
-  if (!ipAllowed(req.ip)) return res.status(403).json({ error: "FORBIDDEN" });
+  if (!ipAllowed(req.ip, (req as any).proxyIp)) return res.status(403).json({ error: "FORBIDDEN" });
   if (isBlocked(ip)) return jsonRpcError(res, 429, "Demasiados intentos fallidos. Intenta más tarde.");
   return next();
 }
