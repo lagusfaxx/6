@@ -13,25 +13,30 @@ import { useEffect, useState } from "react";
 const STORAGE_KEY = "uzeed:ageVerified";
 
 export default function AgeGate() {
-  const [show, setShow] = useState(false);
+  // Se dibuja ya en el HTML del servidor (antes esperaba a que cargara todo
+  // el JS: en 4G lento aparecía a los ~7 s y Google lo medía como el LCP).
+  // A quien ya confirmó lo oculta el script del <head> (clase "age-ok" en
+  // <html>) antes del primer pintado, así que no parpadea.
+  const [verified, setVerified] = useState<boolean | null>(null);
 
   useEffect(() => {
+    let ok = false;
     try {
-      if (!localStorage.getItem(STORAGE_KEY)) setShow(true);
+      ok = Boolean(localStorage.getItem(STORAGE_KEY));
     } catch {
       // storage bloqueado (modo privacidad extremo): pedir confirmación igual
-      setShow(true);
     }
+    setVerified(ok);
   }, []);
 
   useEffect(() => {
-    if (!show) return;
+    if (verified !== false) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = prev;
     };
-  }, [show]);
+  }, [verified]);
 
   const accept = () => {
     try {
@@ -39,17 +44,19 @@ export default function AgeGate() {
     } catch {
       // sin storage: al menos deja pasar en esta visita
     }
-    setShow(false);
+    document.documentElement.classList.add("age-ok");
+    setVerified(true);
   };
 
   const reject = () => {
     window.location.href = "https://www.google.com";
   };
 
-  if (!show) return null;
+  if (verified) return null;
 
   return (
     <div
+      id="age-gate"
       role="dialog"
       aria-modal="true"
       aria-labelledby="age-gate-title"
@@ -57,14 +64,12 @@ export default function AgeGate() {
     >
       {/* Fondo: foto oscurecida (con fallback a degradado si no existe) */}
       <div className="absolute inset-0 bg-[#0a0612]">
-        <img
-          src="/brand/age-gate-bg.webp"
-          alt=""
+        {/* Fondo como CSS (no <img>): oculto con display:none no se descarga,
+            así quien ya confirmó no gasta datos en él. */}
+        <div
           aria-hidden
-          className="h-full w-full object-cover opacity-75"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).style.display = "none";
-          }}
+          className="absolute inset-0 bg-cover bg-center opacity-75"
+          style={{ backgroundImage: "url(/brand/age-gate-bg.webp)" }}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/30 to-black/75" />
       </div>

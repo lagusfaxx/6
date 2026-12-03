@@ -164,10 +164,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }}
         />
-        {/* Anti-flash modo discreto: aplica clase al <html> antes del primer paint */}
+        {/* Antes del primer paint: modo discreto y aviso +18 ya confirmado */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem('uzeed:discreet')==='1'){document.documentElement.classList.add('discreet');}}catch(e){}`,
+            __html: `try{var d=document.documentElement;if(localStorage.getItem('uzeed:discreet')==='1'){d.classList.add('discreet');}if(localStorage.getItem('uzeed:ageVerified')){d.classList.add('age-ok');}}catch(e){}`,
           }}
         />
       </head>
