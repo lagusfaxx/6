@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Eye, ImagePlus, Loader2, MousePointerClick, Upload } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Eye, ImagePlus, Loader2, Upload } from "lucide-react";
 import useMe from "../../../hooks/useMe";
 import { apiFetch, friendlyErrorMessage } from "../../../lib/api";
 import { AD_RULES, PLAN_WHERE, clp, num, unitLabel, withComunaNames, type AdPlansData } from "../../../lib/adPlans";
@@ -393,19 +393,10 @@ export default function CrearCampanaClient() {
                 <>
                   <p className="mt-3 text-4xl font-extrabold">{clp(quote.priceClp)}</p>
                   <p className="text-[12px] text-white/45">{quote.days} días</p>
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    <div className="rounded-xl bg-white/[0.04] p-3">
-                      <Eye className="h-4 w-4 text-fuchsia-300" />
-                      <p className="mt-1 text-lg font-bold">~{num(quote.estimate.views)}</p>
-                      <p className="text-[11px] text-white/45">vistas</p>
-                    </div>
-                    <div className="rounded-xl bg-white/[0.04] p-3">
-                      <MousePointerClick className="h-4 w-4 text-fuchsia-300" />
-                      <p className="mt-1 text-lg font-bold">
-                        {num(quote.estimate.clicksLow)}–{num(quote.estimate.clicksHigh)}
-                      </p>
-                      <p className="text-[11px] text-white/45">clicks</p>
-                    </div>
+                  <div className="mt-4 rounded-xl bg-white/[0.04] p-3">
+                    <Eye className="h-4 w-4 text-fuchsia-300" />
+                    <p className="mt-1 text-lg font-bold">~{num(quote.estimate.views)}</p>
+                    <p className="text-[11px] text-white/45">vistas de tu banner</p>
                   </div>
                   {!quote.available && quote.reason && (
                     <p className="mt-3 flex items-start gap-1.5 text-[13px] text-amber-300">
@@ -428,7 +419,7 @@ export default function CrearCampanaClient() {
                 {editId ? "Volver a enviar a revisión" : "Enviar a revisión"}
               </button>
               {missing.length > 0 && <p className="mt-2 text-[12px] text-white/45">Falta: {missing.join(", ")}.</p>}
-              <p className="mt-3 text-[11px] text-white/35">Vistas y clicks estimados.</p>
+              <p className="mt-3 text-[11px] text-white/35">Vistas estimadas. Los clicks dependen de tu banner: los verás en tu panel.</p>
             </div>
           </aside>
         </div>
