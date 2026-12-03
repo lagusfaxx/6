@@ -5,7 +5,7 @@ import { asyncHandler } from "../lib/asyncHandler";
 import { broadcast } from "../realtime/sse";
 import { chileStartOfToday } from "../lib/chileTime";
 import { recordAccountSignal } from "../risk/accountRisk";
-import { cleanLatLng, decodeCfCity, ipGeoFromHeaders, notePresence } from "../lib/livePresence";
+import { notePresence } from "../lib/livePresence";
 
 export const analyticsRouter = Router();
 
@@ -42,7 +42,7 @@ analyticsRouter.post(
   "/analytics/pageview",
   analyticsLimiter,
   asyncHandler(async (req, res) => {
-    const { path, referrer, sessionId, visitorId, utm, standalone, geo } = req.body;
+    const { path, referrer, sessionId, visitorId, utm, standalone } = req.body;
     if (!path || typeof path !== "string") {
       return res.status(400).json({ error: "path required" });
     }
@@ -53,7 +53,7 @@ analyticsRouter.post(
     const ip = typeof forwarded === "string" ? forwarded.split(",")[0]?.trim() : req.ip;
 
     // Basic city/country from Cloudflare or similar headers
-    const city = decodeCfCity(req.headers["cf-ipcity"]) || (req.headers["x-vercel-ip-city"] as string) || null;
+    const city = (req.headers["cf-ipcity"] as string) || (req.headers["x-vercel-ip-city"] as string) || null;
     const country = (req.headers["cf-ipcountry"] as string) || (req.headers["x-vercel-ip-country"] as string) || null;
 
     await prisma.pageView.create({
@@ -82,8 +82,6 @@ analyticsRouter.post(
       device,
       userId,
       userAgent: typeof userAgent === "string" ? userAgent : null,
-      gps: Array.isArray(geo) ? cleanLatLng(geo[0], geo[1]) : null,
-      ipGeo: ipGeoFromHeaders(req.headers),
     });
 
     // Aparato + conexión de la cuenta, para detectar perfiles en serie.
@@ -108,7 +106,7 @@ analyticsRouter.post(
   "/analytics/heartbeat",
   heartbeatLimiter,
   asyncHandler(async (req, res) => {
-    const { path, sessionId, visitorId, geo } = req.body ?? {};
+    const { path, sessionId, visitorId } = req.body ?? {};
     if (typeof path !== "string" || !path.startsWith("/")) return res.status(400).json({ error: "path required" });
     const userAgent = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null;
     await notePresence({
@@ -117,8 +115,6 @@ analyticsRouter.post(
       device: deviceFromUserAgent(userAgent),
       userId: req.session?.userId || null,
       userAgent,
-      gps: Array.isArray(geo) ? cleanLatLng(geo[0], geo[1]) : null,
-      ipGeo: ipGeoFromHeaders(req.headers),
     });
     res.status(204).end();
   }),

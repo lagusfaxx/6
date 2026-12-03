@@ -207,8 +207,6 @@ const MODERATOR_BLOCKED_PREFIXES = [
   "/admin/billing/settings",
   "/admin/promo",
   "/admin/ads",
-  // Mapa en vivo: ubicación de cada persona conectada.
-  "/admin/insights/live-map",
 ];
 
 /**

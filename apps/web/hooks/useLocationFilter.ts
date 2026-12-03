@@ -51,24 +51,6 @@ export type LocationFilterState = {
 };
 
 const LOCATION_STORAGE_KEY = "uzeed:locationFilter";
-export const GPS_AT_KEY = "uzeed:gpsAt";
-
-/**
- * GPS reciente (menos de 6 h) que la persona ya compartió para ordenar
- * perfiles por cercanía. Lo usa la señal de presencia del mapa en vivo del
- * panel; si no hay o es viejo, no se manda nada.
- */
-export function recentGps(): [number, number] | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const at = Number(localStorage.getItem(GPS_AT_KEY));
-    if (!at || Date.now() - at > 6 * 60 * 60 * 1000) return null;
-    const loc = JSON.parse(localStorage.getItem(LOCATION_STORAGE_KEY) || "{}")?.gpsLocation;
-    return Array.isArray(loc) && Number.isFinite(loc[0]) && Number.isFinite(loc[1]) ? [loc[0], loc[1]] : null;
-  } catch {
-    return null;
-  }
-}
 
 function readStored(): Partial<LocationFilterState> {
   if (typeof window === "undefined") return {};
@@ -143,10 +125,6 @@ export function useLocationFilterState(): LocationFilterContextValue {
   }, []);
 
   const setGps = useCallback((loc: [number, number]) => {
-    // Hora del GPS: el mapa en vivo del panel sólo usa ubicaciones recientes.
-    try {
-      localStorage.setItem(GPS_AT_KEY, String(Date.now()));
-    } catch {}
     setState((prev) => {
       const next = { ...prev, gpsLocation: loc };
       writeStored(next);

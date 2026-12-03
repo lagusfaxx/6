@@ -1,6 +1,5 @@
 "use client";
 
-import { recentGps } from "./useLocationFilter";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { apiFetch } from "../lib/api";
@@ -112,7 +111,6 @@ export function usePageViewTracker() {
         visitorId: getVisitorId(),
         utm: readUtm(),
         standalone: isStandalone(),
-        geo: recentGps() ?? undefined,
       }),
     }).catch(() => {});
   }, [pathname]);
@@ -126,12 +124,7 @@ export function usePageViewTracker() {
       if (document.visibilityState !== "visible") return;
       apiFetch("/analytics/heartbeat", {
         method: "POST",
-        body: JSON.stringify({
-          path: lastPath.current || window.location.pathname,
-          sessionId: getSessionId(),
-          visitorId: getVisitorId(),
-          geo: recentGps() ?? undefined,
-        }),
+        body: JSON.stringify({ path: lastPath.current || window.location.pathname, sessionId: getSessionId(), visitorId: getVisitorId() }),
       }).catch(() => {});
     };
     const timer = setInterval(beat, 60_000);

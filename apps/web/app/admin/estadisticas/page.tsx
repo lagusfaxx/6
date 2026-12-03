@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, Globe, Loader2, Minus, Phone, RefreshCw, UserPlus, Users } from "lucide-react";
 import useMe from "../../../hooks/useMe";
 import { apiFetch } from "../../../lib/api";
-import { canOpenAdmin, isFullAdmin } from "../../../lib/adminAccess";
+import { canOpenAdmin } from "../../../lib/adminAccess";
 import Avatar from "../../../components/Avatar";
 import LiveVisitors from "../../../components/admin/LiveVisitors";
 import { BarsChart, RankBars, SERIES, TrendChart } from "../../../components/admin/Charts";
@@ -207,7 +207,7 @@ export default function AdminEstadisticas() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-3 px-4 py-4">
-        <LiveVisitors showMapLink={isFullAdmin(me?.user)} />
+        <LiveVisitors />
 
         {error && <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</div>}
 

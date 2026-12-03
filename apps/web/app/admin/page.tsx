@@ -56,7 +56,6 @@ import {
   Signature,
   Zap,
   ListOrdered,
-  MapPinned,
 } from "lucide-react";
 
 type MetricBundle = {
@@ -171,7 +170,6 @@ const notificationFallback: Record<string, { title: string; url: string }> = {
 const NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: LayoutGrid },
   { href: "/admin/estadisticas", label: "Estadisticas", icon: BarChart3 },
-  { href: "/admin/mapa-vivo", label: "Mapa en vivo", icon: MapPinned },
   { href: "/admin/embudo-registro", label: "Embudo registro", icon: Filter },
   { href: "/admin/expired-trials", label: "Pruebas caducadas", icon: Clock },
   { href: "/admin/verification", label: "Verificaciones", icon: UserCheck },
@@ -462,7 +460,7 @@ export default function AdminIndex() {
 
             {/* ── En vivo ── */}
             <Link href="/admin/estadisticas" className="block">
-              <LiveVisitors compact showMapLink={adminOnly} />
+              <LiveVisitors compact />
             </Link>
 
             {isTeam && (

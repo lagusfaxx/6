@@ -14,8 +14,7 @@ import { asyncHandler } from "../lib/asyncHandler";
 import { profilePageSql, realPageViewSql, realUserSql, staffIdsSql, visitorKeySql } from "../lib/statsFilters";
 import { TZ, resolvePeriod } from "../mcp/helpers";
 import { sourceSql } from "../mcp/stats/core";
-import { createHash } from "crypto";
-import { livePresence, recentPresence, MAP_WINDOW_MS } from "../lib/livePresence";
+import { livePresence } from "../lib/livePresence";
 
 export const adminInsightsRouter = Router();
 adminInsightsRouter.use("/insights", requireAdmin);
@@ -90,118 +89,6 @@ adminInsightsRouter.get(
       mobile,
       logged,
       sections: [...sections.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count),
-      at: new Date().toISOString(),
-    });
-  }),
-);
-
-/* ── Mapa en vivo ────────────────────────────────────────────────────── */
-
-type MapUser = { profileType: string; username: string; displayName: string | null; lat: number | null; lng: number | null; city: string | null };
-const mapUserCache = new Map<string, { at: number; u: MapUser | null }>();
-
-/** Datos de las cuentas conectadas (tipo, nombre y ubicación del perfil), con caché de 5 min. */
-async function mapUsers(ids: string[]): Promise<Map<string, MapUser | null>> {
-  const now = Date.now();
-  const out = new Map<string, MapUser | null>();
-  const missing: string[] = [];
-  for (const id of ids) {
-    const c = mapUserCache.get(id);
-    if (c && now - c.at < 5 * 60_000) out.set(id, c.u);
-    else missing.push(id);
-  }
-  if (missing.length) {
-    const rows = await prisma.user.findMany({
-      where: { id: { in: missing } },
-      select: { id: true, profileType: true, username: true, displayName: true, latitude: true, longitude: true, city: true },
-    });
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    for (const id of missing) {
-      const r = byId.get(id);
-      const u: MapUser | null = r
-        ? { profileType: r.profileType, username: r.username, displayName: r.displayName, lat: r.latitude, lng: r.longitude, city: r.city }
-        : null;
-      mapUserCache.set(id, { at: now, u });
-      out.set(id, u);
-    }
-  }
-  if (mapUserCache.size > 20_000) mapUserCache.clear();
-  return out;
-}
-
-/**
- * Desplazamiento chico y fijo por visitante (hasta ~1,5 km) para los puntos
- * ubicados por IP: Cloudflare da el centro de la ciudad y sin esto todos los
- * de una misma ciudad quedarían apilados en un solo punto.
- */
-function spread(key: string, lat: number, lng: number): [number, number] {
-  const h = createHash("sha1").update(key).digest();
-  const a = (h[0] / 255) * Math.PI * 2;
-  const r = (h[1] / 255) * 0.014;
-  return [Math.round((lat + Math.sin(a) * r) * 1000) / 1000, Math.round((lng + Math.cos(a) * r * 1.2) * 1000) / 1000];
-}
-
-/**
- * Conexiones de los últimos 10 minutos con su ubicación aproximada, para el
- * mapa del panel. Nada de esto se guarda: sale de la presencia en memoria.
- * Prioridad de ubicación: GPS compartido > dirección del perfil (profesional
- * o local) > ciudad de la conexión (Cloudflare).
- */
-adminInsightsRouter.get(
-  "/insights/live-map",
-  asyncHandler(async (_req, res) => {
-    const now = Date.now();
-    const entries = [...recentPresence().entries()];
-    const users = await mapUsers([...new Set(entries.map(([, p]) => p.userId).filter((x): x is string => Boolean(x)))]);
-    const counts = { profesional: 0, comercio: 0, cliente: 0, visitante: 0 };
-    const located = { profesional: 0, comercio: 0, cliente: 0, visitante: 0 };
-    const bySource = { gps: 0, perfil: 0, ip: 0 };
-    const points = [];
-    for (const [key, p] of entries) {
-      const u = p.userId ? users.get(p.userId) ?? null : null;
-      const kind: keyof typeof counts = !p.userId
-        ? "visitante"
-        : u?.profileType === "PROFESSIONAL"
-          ? "profesional"
-          : u?.profileType === "ESTABLISHMENT" || u?.profileType === "SHOP"
-            ? "comercio"
-            : "cliente";
-      counts[kind]++;
-      let lat = p.lat;
-      let lng = p.lng;
-      let source = p.geoSource;
-      if (source !== "gps" && (kind === "profesional" || kind === "comercio") && u?.lat != null && u?.lng != null) {
-        lat = Math.round(u.lat * 1000) / 1000;
-        lng = Math.round(u.lng * 1000) / 1000;
-        source = "perfil";
-      }
-      if (lat == null || lng == null || !source) continue;
-      if (source === "ip") [lat, lng] = spread(key, lat, lng);
-      located[kind]++;
-      bySource[source]++;
-      points.push({
-        id: createHash("sha1").update(key).digest("hex").slice(0, 12),
-        kind,
-        lat,
-        lng,
-        source,
-        section: sectionOf(p.path),
-        path: p.path,
-        device: p.device,
-        agoSec: Math.round((now - p.at) / 1000),
-        live: now - p.at <= 150_000,
-        city: p.city || (source === "perfil" ? u?.city ?? null : null),
-        user: u ? { username: u.username, displayName: u.displayName } : null,
-      });
-    }
-    res.setHeader("Cache-Control", "no-store");
-    res.json({
-      windowMin: MAP_WINDOW_MS / 60_000,
-      total: entries.length,
-      counts,
-      located,
-      bySource,
-      points,
       at: new Date().toISOString(),
     });
   }),
