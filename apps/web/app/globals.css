@@ -1397,3 +1397,8 @@ html.discreet .animate-ping {
 @media (prefers-reduced-motion: reduce) {
   .uzeed-flash::after { animation: none; }
 }
+
+/* Aviso +18: viene en el HTML; a quien ya lo confirmó se lo oculta el script del <head>. */
+html.age-ok #age-gate {
+  display: none;
+}
