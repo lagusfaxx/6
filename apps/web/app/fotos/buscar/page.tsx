@@ -7,14 +7,12 @@ type SP = { q?: string; page?: string; sort?: string };
 
 const cleanQ = (q: unknown) => (typeof q === "string" ? q.trim().replace(/\s+/g, " ").slice(0, 80) : "");
 
-export async function generateMetadata(props: { searchParams: Promise<SP> }): Promise<Metadata> {
-  const searchParams = await props.searchParams;
+export function generateMetadata({ searchParams }: { searchParams: SP }): Metadata {
   const q = cleanQ(searchParams.q);
   return { title: q ? `Fotos de ${q}` : "Buscar fotos", robots: { index: false, follow: true }, alternates: { canonical: "/fotos" } };
 }
 
-export default async function FotosSearchPage(props: { searchParams: Promise<SP> }) {
-  const searchParams = await props.searchParams;
+export default function FotosSearchPage({ searchParams }: { searchParams: SP }) {
   const q = cleanQ(searchParams.q);
   if (!q) redirect("/fotos");
   const page = parsePageParam(searchParams.page);

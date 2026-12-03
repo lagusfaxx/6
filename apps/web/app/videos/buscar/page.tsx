@@ -11,8 +11,7 @@ function cleanQ(q: unknown): string {
 
 /* Las búsquedas no se indexan (contenido duplicado infinito), pero los
    enlaces se siguen para que Google llegue a los videos. */
-export async function generateMetadata(props: { searchParams: Promise<SP> }): Promise<Metadata> {
-  const searchParams = await props.searchParams;
+export function generateMetadata({ searchParams }: { searchParams: SP }): Metadata {
   const q = cleanQ(searchParams.q);
   return {
     title: q ? `Videos de ${q}` : "Buscar videos",
@@ -22,8 +21,7 @@ export async function generateMetadata(props: { searchParams: Promise<SP> }): Pr
   };
 }
 
-export default async function SearchPage(props: { searchParams: Promise<SP> }) {
-  const searchParams = await props.searchParams;
+export default async function SearchPage({ searchParams }: { searchParams: SP }) {
   const q = cleanQ(searchParams.q);
   if (!q) redirect("/videos");
   const page = parsePageParam(searchParams.page);

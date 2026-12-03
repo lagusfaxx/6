@@ -4,8 +4,6 @@ const apiHost = new URL(apiUrl).hostname;
 
 const nextConfig = {
   output: "standalone",
-  // No anunciar "X-Powered-By: Next.js": le dice a un atacante qué fallas probar.
-  poweredByHeader: false,
   // Enable gzip/brotli compression for all responses
   compress: true,
   experimental: {
@@ -24,29 +22,20 @@ const nextConfig = {
   },
 
   images: {
-    // Sólo las fotos subidas a la API (/uploads): el optimizador no procesa
-    // nada más de ese servidor ni de ningún otro.
     remotePatterns: [
       {
         protocol: "https",
         hostname: apiHost,
-        pathname: "/uploads/**",
       },
       {
         protocol: "http",
         hostname: apiHost,
-        pathname: "/uploads/**",
       },
       {
         protocol: "https",
         hostname: "api.uzeed.cl",
-        pathname: "/uploads/**",
       },
     ],
-    // Nunca procesar SVG (puede llevar código) y servir el resultado como
-    // archivo, no como página.
-    dangerouslyAllowSVG: false,
-    contentDispositionType: "attachment",
     // Sólo WebP: AVIF pesa un poco menos pero cuesta varias veces más CPU
     // generarlo, y después de cada deploy se regeneran todas las fotos
     // (perfiles, historias). WebP no carga el servidor.
@@ -92,13 +81,6 @@ const nextConfig = {
             key: 'Permissions-Policy',
             value: 'camera=(self), microphone=(self), geolocation=(self)',
           },
-          {
-            // Política de contenido básica que no toca scripts ni anuncios:
-            // nadie puede meter el sitio en un iframe ajeno, cargar plugins
-            // (<object>/<embed>) ni cambiar la base de los enlaces.
-            key: 'Content-Security-Policy',
-            value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests",
-          },
         ],
       },
       {
@@ -129,7 +111,7 @@ const nextConfig = {
       },
       {
         // Next.js image optimization cache
-        source: '/_next/image',
+        source: '/_next/image:path*',
         headers: [
           {
             key: 'Cache-Control',

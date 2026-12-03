@@ -36,18 +36,6 @@ import { parseServiceCategories, primaryFromServiceCategories } from "../lib/ser
 import { findUserWithPhone } from "../profile/phoneChange";
 import { recordAccountSignal, visitorIdFromRequest } from "../risk/accountRisk";
 
-/* Intentos fallidos por correo (además de por IP): frena la fuerza bruta
-   repartida entre muchas IPs contra una misma cuenta. */
-const loginAccountLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 8,
-  message: { error: "TOO_MANY_ATTEMPTS", message: "Demasiados intentos con esta cuenta. Intenta en 15 minutos." },
-  standardHeaders: true,
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  keyGenerator: (req) => `login:${String(req.body?.email || "").trim().toLowerCase().slice(0, 200)}`,
-});
-
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -807,7 +795,6 @@ authRouter.post(
 authRouter.post(
   "/login",
   authLimiter,
-  loginAccountLimiter,
   asyncHandler(async (req, res) => {
     const parsed = loginInputSchema.safeParse(req.body);
     if (!parsed.success)

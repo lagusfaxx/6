@@ -15,9 +15,6 @@ export const twoFactorRouter = Router();
 const verifyLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
-  // Por cuenta y no por IP: con la clave robada, cambiar de IP no da más
-  // intentos para adivinar el código de 6 dígitos.
-  keyGenerator: (req) => `u:${(req.session as any)?.userId || req.ip}`,
   message: { error: "TOO_MANY_ATTEMPTS", message: "Demasiados intentos. Espera unos minutos." },
   standardHeaders: true,
   legacyHeaders: false,

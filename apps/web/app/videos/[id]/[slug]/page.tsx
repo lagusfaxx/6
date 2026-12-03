@@ -15,7 +15,7 @@ import {
   type AlbumItem, type TubeDetail, type TubeItem,
 } from "../../../../lib/tube";
 
-type Props = { params: Promise<{ id: string; slug: string }> };
+type Props = { params: { id: string; slug: string } };
 type DetailResponse = { video: TubeDetail; related: TubeItem[] };
 
 export const revalidate = 600;
@@ -36,8 +36,7 @@ function seoDescription(v: TubeDetail): string {
   return parts.join(" ").replace(/\s+/g, " ").slice(0, 158);
 }
 
-export async function generateMetadata(props: Props): Promise<Metadata> {
-  const params = await props.params;
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const data = await load(params.id);
   if (!data) return { title: "Video no encontrado", robots: { index: false } };
   const v = data.video;
@@ -66,8 +65,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   };
 }
 
-export default async function WatchPage(props: Props) {
-  const params = await props.params;
+export default async function WatchPage({ params }: Props) {
   const data = await load(params.id);
   if (!data) notFound();
   const v = data.video;
