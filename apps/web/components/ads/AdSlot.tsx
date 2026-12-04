@@ -21,7 +21,7 @@ import { DIRECT_AD_SLOTS, currentZone, directAdHref, loadDirectAds, pickDirectAd
  *   vigente, el espacio sigue con ExoClick como siempre.
  */
 
-export type AdSlotName = "homeFeed" | "homeCamsDesktop" | "homeCamsMobile" | "listing" | "stories" | "liveGate" | "profile" | "videoPreroll" | "popunder";
+export type AdSlotName = "homeFeed" | "homeCamsDesktop" | "homeCamsMobile" | "listing" | "stories" | "liveGate" | "profile" | "videoPreroll" | "popunder" | "waGate";
 
 type AdsConfig = { enabled: boolean; zones: Partial<Record<AdSlotName, string | null>> };
 

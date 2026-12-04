@@ -4,6 +4,7 @@ import { Barlow_Condensed } from 'next/font/google';
 import "./globals.css";
 import AppShell from '../components/AppShell';
 import AgeGate from '../components/AgeGate';
+import WhatsAppAdGate from '../components/ads/WhatsAppAdGate';
 import DiscreetProvider from '../components/DiscreetProvider';
 import { jsonLdString } from "../lib/jsonLd";
 
@@ -173,6 +174,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen text-white antialiased">
         <AgeGate />
+        <WhatsAppAdGate />
         <DiscreetProvider>
           <AppShell>{children}</AppShell>
         </DiscreetProvider>
