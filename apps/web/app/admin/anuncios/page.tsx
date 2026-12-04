@@ -10,7 +10,7 @@ import { apiFetch } from "../../../lib/api";
  * número (el data-zoneid del código). Un espacio vacío no se muestra.
  */
 
-type Slot = "homeFeed" | "homeCamsDesktop" | "homeCamsMobile" | "listing" | "stories" | "liveGate" | "profile" | "videoPreroll" | "popunder" | "waGate";
+type Slot = "homeFeed" | "homeCamsDesktop" | "homeCamsMobile" | "listing" | "stories" | "liveGate" | "profile" | "videoPreroll" | "popunder";
 type Config = { enabled: boolean; zones: Record<Slot, string | null> };
 
 const SLOTS: { key: Slot; label: string; format: string; where: string }[] = [
@@ -23,12 +23,11 @@ const SLOTS: { key: Slot; label: string; format: string; where: string }[] = [
   { key: "listing", label: "Listados", format: "Rectangle 300x250", where: "/escorts, /hombres, comunas y etiquetas (tras el perfil 8 y cada 16, máx. 6)" },
   { key: "videoPreroll", label: "Hot — anuncio antes del video", format: "In-Stream (VAST)", where: "Antes de cada video de /videos; se puede saltar a los 3 s" },
   { key: "popunder", label: "Hot — popunder", format: "Popunder", where: "Uno cada 2 clics en videos o fotos de la sección Hot" },
-  { key: "waGate", label: "Botón WhatsApp", format: "Rectangle 300x250", where: "Al tocar WhatsApp en un perfil: anuncio de 4 s y luego abre WhatsApp (máx. 1 cada 20 min por persona). Vacío = apagado" },
 ];
 
 export default function AdminAnunciosPage() {
   const [enabled, setEnabled] = useState(false);
-  const [zones, setZones] = useState<Record<Slot, string>>({ homeFeed: "", homeCamsDesktop: "", homeCamsMobile: "", listing: "", stories: "", liveGate: "", profile: "", videoPreroll: "", popunder: "", waGate: "" });
+  const [zones, setZones] = useState<Record<Slot, string>>({ homeFeed: "", homeCamsDesktop: "", homeCamsMobile: "", listing: "", stories: "", liveGate: "", profile: "", videoPreroll: "", popunder: "" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -47,7 +46,6 @@ export default function AdminAnunciosPage() {
           profile: cfg.zones.profile ?? "",
           videoPreroll: cfg.zones.videoPreroll ?? "",
           popunder: cfg.zones.popunder ?? "",
-          waGate: cfg.zones.waGate ?? "",
         });
       })
       .catch(() => setMsg({ ok: false, text: "No se pudo cargar la configuración." }))

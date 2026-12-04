@@ -4,8 +4,8 @@ import { Barlow_Condensed } from 'next/font/google';
 import "./globals.css";
 import AppShell from '../components/AppShell';
 import AgeGate from '../components/AgeGate';
-import WhatsAppAdGate from '../components/ads/WhatsAppAdGate';
 import DiscreetProvider from '../components/DiscreetProvider';
+import HotPopunder from '../components/ads/HotPopunder';
 import { jsonLdString } from "../lib/jsonLd";
 
 export const metadata: Metadata = {
@@ -174,8 +174,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen text-white antialiased">
         <AgeGate />
-        <WhatsAppAdGate />
         <DiscreetProvider>
+          {/* Popunder en los botones de WhatsApp de los perfiles (como en Hot). */}
+          <HotPopunder whatsapp />
           <AppShell>{children}</AppShell>
         </DiscreetProvider>
         {/* Google tag (gtag.js) — deferred with afterInteractive to avoid blocking FCP/LCP */}
