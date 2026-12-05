@@ -244,7 +244,7 @@ export default function AdminChatsPage() {
                           </div>
                           {c.lastMessage && (
                             <p className="mt-0.5 truncate text-xs text-white/40">
-                              {encounterPreview(c.lastMessage.body) ?? c.lastMessage.body}
+                              {c.lastMessage.body.startsWith("ATTACHMENT_IMAGE:") ? "📷 Foto" : encounterPreview(c.lastMessage.body) ?? c.lastMessage.body}
                             </p>
                           )}
                           <p className="mt-0.5 text-[10px] text-white/30">
@@ -347,9 +347,25 @@ export default function AdminChatsPage() {
                               <p className="text-[10px] font-medium text-white/50">
                                 {userName(sender)}
                               </p>
-                              <p className="whitespace-pre-wrap break-words text-sm text-white/90">
-                                {encounterPreview(m.body) ?? m.body}
-                              </p>
+                              {m.body.startsWith("ATTACHMENT_IMAGE:") ? (
+                                <a
+                                  href={resolveMediaUrl(m.body.slice("ATTACHMENT_IMAGE:".length)) || "#"}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="mt-1 block"
+                                >
+                                  <img
+                                    src={resolveMediaUrl(m.body.slice("ATTACHMENT_IMAGE:".length)) || ""}
+                                    alt="Foto enviada"
+                                    loading="lazy"
+                                    className="max-h-64 max-w-[220px] rounded-xl object-cover"
+                                  />
+                                </a>
+                              ) : (
+                                <p className="whitespace-pre-wrap break-words text-sm text-white/90">
+                                  {encounterPreview(m.body) ?? m.body}
+                                </p>
+                              )}
                               <p className="mt-1 text-right text-[9px] text-white/30">
                                 {new Date(m.createdAt).toLocaleString("es-CL")}
                                 {m.readAt ? " · leído" : ""}

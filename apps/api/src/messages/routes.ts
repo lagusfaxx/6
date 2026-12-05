@@ -143,6 +143,9 @@ messagesRouter.get("/messages/:userId", requireAuth, asyncHandler(async (req, re
       avatarUrl: true,
       profileType: true,
       city: true,
+      isVerified: true,
+      isOnline: true,
+      lastSeen: true,
       quickReplies: true,
       riskHoldAt: true
     }

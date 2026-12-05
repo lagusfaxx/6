@@ -31,7 +31,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   MapPin,
-  Paperclip,
   Send,
   X,
   AlertCircle,
@@ -41,6 +40,11 @@ import {
   CalendarHeart,
   Ban,
   ImageOff,
+  ImagePlus,
+  BadgeCheck,
+  Check,
+  CheckCheck,
+  ChevronRight,
 } from "lucide-react";
 
 type Message = {
@@ -49,6 +53,7 @@ type Message = {
   toId: string;
   body: string;
   createdAt: string;
+  readAt?: string | null;
 };
 
 type ChatUser = {
@@ -59,6 +64,9 @@ type ChatUser = {
   profileType: string;
   city: string | null;
   phone?: string | null;
+  isVerified?: boolean;
+  isOnline?: boolean;
+  lastSeen?: string | null;
   /** Retenida por actividad sospechosa: se le advierte al cliente. */
   accountHold?: boolean;
 };
@@ -107,6 +115,32 @@ function profileLabel(type: string) {
   if (type === "SHOP") return "Tienda";
   if (type === "ESTABLISHMENT") return "Lugar";
   return "Perfil";
+}
+
+/** Perfil público de la otra persona; los clientes no tienen. */
+function publicProfileHref(u: ChatUser): string | null {
+  if (u.profileType === "PROFESSIONAL") return `/profesional/${u.id}`;
+  if (u.profileType === "ESTABLISHMENT") return `/establecimiento/${u.id}`;
+  if (u.profileType === "SHOP") return `/sexshop/${u.username}`;
+  if (u.profileType === "CREATOR") return `/profile/${u.username}`;
+  return null;
+}
+
+function HeaderIdentity({ href, avatar, children }: { href: string | null; avatar: React.ReactNode; children: React.ReactNode }) {
+  const cls = "flex min-w-0 flex-1 items-center gap-3 rounded-2xl py-0.5 pr-2 text-left";
+  const inner = (
+    <>
+      {avatar}
+      <span className="min-w-0 flex-1">{children}</span>
+    </>
+  );
+  return href ? (
+    <Link href={href} className={`${cls} transition hover:bg-white/[0.04]`} aria-label="Ver perfil">
+      {inner}
+    </Link>
+  ) : (
+    <div className={cls}>{inner}</div>
+  );
 }
 
 function formatTime(dateStr: string) {
@@ -163,6 +197,7 @@ export default function ChatPage() {
   const [reportOpen, setReportOpen] = useState(false);
   const [encBusy, setEncBusy] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [lightbox, setLightbox] = useState<string | null>(null);
 
   const [activeBooking, setActiveBooking] = useState<MotelBooking | null>(null);
   const [bookingBusy, setBookingBusy] = useState(false);
@@ -564,6 +599,10 @@ export default function ChatPage() {
     String(me?.profileType || "").toUpperCase() === "ESTABLISHMENT";
   const isClientChat = String(me?.profileType || "").toUpperCase() === "CLIENT";
   const hasMotelBooking = Boolean(activeBooking);
+  const otherProfileHref = other ? publicProfileHref(other) : null;
+  const otherOnline = Boolean(
+    other?.isOnline && other.lastSeen && Date.now() - new Date(other.lastSeen).getTime() < 5 * 60 * 1000,
+  );
   const canRequestEncounter =
     Boolean(encOptions?.enabled) && !encOptions?.pendingId && !chatState.iBlocked && !chatState.theyBlocked;
 
@@ -639,37 +678,53 @@ export default function ChatPage() {
        mensajería. En escritorio vuelve a ser la tarjeta centrada. */
     <div className="flex h-[calc(100dvh-76px)] w-full flex-col overflow-hidden bg-white/[0.02] md:mx-auto md:h-[calc(100vh-160px)] md:max-w-3xl md:rounded-3xl md:border md:border-white/10 md:bg-white/5 md:shadow-[0_10px_30px_rgba(0,0,0,0.35)] md:backdrop-blur-2xl">
       {/* ── Header ── */}
-      <div className="relative flex shrink-0 items-center gap-3 border-b border-white/10 bg-white/5 px-4 py-3">
-        <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-fuchsia-400/15 to-transparent" />
+      <div className="relative z-20 flex shrink-0 items-center gap-2 border-b border-white/[0.07] bg-[#120c19]/80 px-2.5 py-2.5 backdrop-blur-xl sm:px-4">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-fuchsia-400/30 to-transparent" />
         <Link
           href="/chat"
-          className="flex h-9 w-9 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
+          aria-label="Volver a mis chats"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-5 w-5" />
         </Link>
 
-        <Avatar src={other?.avatarUrl} alt={other?.username} size={40} />
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="truncate text-sm font-semibold">
+        {/* Foto y nombre llevan al perfil (si tiene perfil público). */}
+        <HeaderIdentity
+          href={otherProfileHref}
+          avatar={
+            <span className="relative shrink-0">
+              <span className={`block rounded-full p-[2px] ${otherOnline ? "bg-gradient-to-br from-fuchsia-500 to-violet-500" : "bg-white/10"}`}>
+                <span className="block rounded-full bg-[#120c19] p-[2px]">
+                  <Avatar src={other?.avatarUrl} alt={other?.username} size={40} />
+                </span>
+              </span>
+              {otherOnline && (
+                <span className="absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full border-2 border-[#120c19] bg-emerald-400" />
+              )}
+            </span>
+          }
+        >
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-[15px] font-semibold text-white">
               {other?.displayName || other?.username || "Chat"}
             </span>
-            {other && (
-              <span className={`shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/40 ${canRequestEncounter ? "hidden sm:inline" : ""}`}>
-                {profileLabel(other.profileType)}
-              </span>
-            )}
-          </div>
-          <p className="truncate text-xs text-white/40">
+            {other?.isVerified && <BadgeCheck className="h-4 w-4 shrink-0 text-sky-400" aria-label="Verificada" />}
+            {otherProfileHref && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-white/30" />}
+          </span>
+          <span className="block truncate text-[12px] text-white/45">
             {otherTyping ? (
               <span className="font-medium text-fuchsia-300">escribiendo…</span>
+            ) : otherOnline ? (
+              <span className="text-emerald-300/90">En línea</span>
             ) : (
-              <>@{other?.username}</>
+              <>
+                {other ? profileLabel(other.profileType) : ""}
+                {other?.city ? ` · ${other.city}` : ""}
+                {otherProfileHref ? " · Ver perfil" : ""}
+              </>
             )}
-            {!otherTyping && other?.city ? ` · ${other.city}` : ""}
-          </p>
-        </div>
+          </span>
+        </HeaderIdentity>
 
         {canRequestEncounter && (
           <button
@@ -678,7 +733,7 @@ export default function ChatPage() {
             className="flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-fuchsia-600 to-violet-600 px-3 py-2 text-[12px] font-semibold text-white shadow-[0_6px_18px_rgba(192,38,211,0.35)] transition hover:brightness-110"
           >
             <CalendarHeart className="h-4 w-4" />
-            <span className="hidden min-[380px]:inline">Agendar</span>
+            <span className="hidden min-[400px]:inline">Agendar</span>
           </button>
         )}
         {other && me?.id !== other.id && (
@@ -839,17 +894,23 @@ export default function ChatPage() {
       {/* ── Messages ── */}
       <div
         ref={messagesContainerRef}
-        className="flex-1 overflow-y-auto px-4 py-4 scroll-smooth"
+        className="relative flex-1 overflow-y-auto overscroll-contain bg-[radial-gradient(120%_60%_at_100%_0%,rgba(192,38,211,0.10),transparent_60%),radial-gradient(90%_50%_at_0%_100%,rgba(124,58,237,0.10),transparent_60%)] px-3 py-3 sm:px-5"
       >
         {!messages.length ? (
-          <div className="flex h-full flex-col items-center justify-center text-center">
-            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-fuchsia-500/10 to-violet-500/10">
-              <Send className="h-5 w-5 text-white/30" />
+          <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+            <div className="relative mb-4">
+              <div className="absolute inset-0 rounded-full bg-fuchsia-500/30 blur-2xl" />
+              <div className="relative rounded-full bg-gradient-to-br from-fuchsia-500 to-violet-500 p-[2px]">
+                <div className="rounded-full bg-[#120c19] p-1">
+                  <Avatar src={other?.avatarUrl} alt={other?.username} size={72} />
+                </div>
+              </div>
             </div>
-            <p className="text-xs text-white/40">
+            <p className="text-base font-semibold text-white">{other?.displayName || other?.username}</p>
+            <p className="mt-1 max-w-xs text-xs text-white/45">
               {quickTopics.length
                 ? "Toca una pregunta para ver la respuesta al instante, o escribe tu mensaje."
-                : "Inicia la conversación"}
+                : "Saluda y cuéntale qué buscas. Sé respetuoso: los mensajes ofensivos se pueden reportar."}
             </p>
             {canRequestEncounter && (
               <button
@@ -868,12 +929,11 @@ export default function ChatPage() {
             )}
           </div>
         ) : (
-          <div className="space-y-1">
+          <div>
             {groupedMessages.map((group) => (
               <div key={group.date}>
-                {/* Date separator */}
-                <div className="my-4 flex items-center justify-center">
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] text-white/35">
+                <div className="my-3 flex justify-center">
+                  <span className="rounded-full border border-white/[0.08] bg-[#1a1222]/85 px-3 py-1 text-[11px] font-medium capitalize text-white/55 shadow-sm backdrop-blur-md">
                     {formatDate(group.date)}
                   </span>
                 </div>
@@ -881,11 +941,11 @@ export default function ChatPage() {
                 {group.messages.map((m, idx) => {
                   const isMine = m.fromId === me?.id;
                   const isImage = m.body.startsWith("ATTACHMENT_IMAGE:");
-                  const imageUrl = isImage
-                    ? resolveMediaUrl(m.body.replace("ATTACHMENT_IMAGE:", ""))
-                    : null;
+                  const imageUrl = isImage ? resolveMediaUrl(m.body.slice("ATTACHMENT_IMAGE:".length)) : null;
                   const prevMsg = idx > 0 ? group.messages[idx - 1] : null;
-                  const sameAuthor = prevMsg?.fromId === m.fromId;
+                  const nextMsg = group.messages[idx + 1];
+                  const firstOfRun = prevMsg?.fromId !== m.fromId;
+                  const lastOfRun = nextMsg?.fromId !== m.fromId;
                   const otherName = other?.displayName || other?.username || "";
 
                   if (m.body.startsWith(ENCOUNTER_REQUEST_PREFIX) || m.body.startsWith(ENCOUNTER_RESULT_PREFIX)) {
@@ -894,7 +954,7 @@ export default function ChatPage() {
                     if (!enc && !isRequest) return null;
                     const proName = enc && me?.id === enc.professionalId ? me?.displayName || me?.username || "" : otherName;
                     return (
-                      <div key={m.id} className={`flex ${isMine ? "justify-end" : "justify-start"} mt-3`}>
+                      <div key={m.id} className={`flex ${isMine ? "justify-end" : "justify-start"} my-3`}>
                         {isRequest ? (
                           <EncounterRequestCard
                             enc={enc}
@@ -918,36 +978,65 @@ export default function ChatPage() {
                     );
                   }
 
+                  const meta = (
+                    <span className={`inline-flex items-center gap-0.5 text-[10px] tabular-nums ${isMine ? "text-white/65" : "text-white/35"}`}>
+                      {formatTime(m.createdAt)}
+                      {isMine &&
+                        (m.readAt ? (
+                          <CheckCheck className="h-3.5 w-3.5 text-sky-300" aria-label="Leído" />
+                        ) : (
+                          <Check className="h-3.5 w-3.5" aria-label="Enviado" />
+                        ))}
+                    </span>
+                  );
+                  /* Esquinas como en las apps de mensajería: la "colita" sólo
+                     en el último mensaje de cada tanda. */
+                  const corners = isMine
+                    ? `rounded-[20px] rounded-br-md ${firstOfRun ? "" : "rounded-tr-md"}`
+                    : `rounded-[20px] rounded-bl-md ${firstOfRun ? "" : "rounded-tl-md"}`;
+
                   return (
                     <div
                       key={m.id}
-                      className={`flex ${isMine ? "justify-end" : "justify-start"} ${sameAuthor ? "mt-0.5" : "mt-2"}`}
+                      className={`flex items-end gap-2 ${isMine ? "justify-end" : "justify-start"} ${firstOfRun ? "mt-3" : "mt-[3px]"}`}
                     >
-                      <div
-                        className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
-                          isMine
-                            ? "rounded-br-md bg-gradient-to-br from-fuchsia-600/80 to-violet-600/80 text-white"
-                            : "rounded-bl-md border border-white/10 bg-white/10 text-white/85"
-                        }`}
-                      >
-                        {isImage && imageUrl ? (
+                      {!isMine && (
+                        <span className="w-7 shrink-0">
+                          {lastOfRun && <Avatar src={other?.avatarUrl} alt={other?.username} size={28} />}
+                        </span>
+                      )}
+                      {isImage && imageUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setLightbox(imageUrl)}
+                          className={`group relative max-w-[70%] overflow-hidden ${corners} border ${isMine ? "border-fuchsia-400/30" : "border-white/10"} bg-white/5 shadow-[0_6px_20px_rgba(0,0,0,0.35)]`}
+                        >
                           <img
                             src={imageUrl}
-                            alt="Adjunto"
-                            className="max-w-[240px] rounded-xl"
+                            alt="Foto enviada"
+                            className="block max-h-80 w-full max-w-[260px] object-cover transition group-hover:brightness-110"
                             loading="lazy"
+                            onLoad={() => {
+                              // La foto agranda la conversación al cargar: si estaba abajo, que siga abajo.
+                              const el = messagesContainerRef.current;
+                              if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 450) scrollToBottom();
+                            }}
                           />
-                        ) : (
-                          <div className="whitespace-pre-wrap break-words">
-                            {m.body}
-                          </div>
-                        )}
+                          <span className="absolute bottom-1.5 right-2 rounded-full bg-black/45 px-1.5 py-0.5 backdrop-blur-sm">{meta}</span>
+                        </button>
+                      ) : (
                         <div
-                          className={`mt-0.5 text-right text-[10px] ${isMine ? "text-white/50" : "text-white/30"}`}
+                          className={`max-w-[78%] px-3.5 py-2 text-[15px] leading-snug sm:max-w-[70%] ${corners} ${
+                            isMine
+                              ? "bg-gradient-to-br from-fuchsia-600 to-violet-600 text-white shadow-[0_6px_18px_rgba(168,85,247,0.28)]"
+                              : "border border-white/[0.08] bg-white/[0.07] text-white/90 backdrop-blur-sm"
+                          }`}
                         >
-                          {formatTime(m.createdAt)}
+                          <span className="whitespace-pre-wrap break-words">{m.body}</span>
+                          {/* La hora flota a la derecha: en la misma línea si cabe, si no en la siguiente. */}
+                          <span className="float-right ml-2.5 mt-[7px] leading-none">{meta}</span>
                         </div>
-                      </div>
+                      )}
                     </div>
                   );
                 })}
@@ -957,57 +1046,27 @@ export default function ChatPage() {
         )}
         {/* La otra persona está escribiendo */}
         {otherTyping && (
-          <div className="mt-2 flex justify-start" aria-live="polite" aria-label="Escribiendo">
-            <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-white/10 bg-white/10 px-3.5 py-3">
+          <div className="mt-3 flex items-end gap-2" aria-live="polite" aria-label="Escribiendo">
+            <span className="w-7 shrink-0">
+              <Avatar src={other?.avatarUrl} alt={other?.username} size={28} />
+            </span>
+            <div className="flex items-center gap-1 rounded-[20px] rounded-bl-md border border-white/[0.08] bg-white/[0.07] px-4 py-3">
               {[0, 160, 320].map((delay) => (
                 <span
                   key={delay}
-                  className="h-2 w-2 animate-bounce rounded-full bg-white/60"
+                  className="h-2 w-2 animate-bounce rounded-full bg-fuchsia-200/70"
                   style={{ animationDelay: `${delay}ms`, animationDuration: "1s" }}
                 />
               ))}
             </div>
           </div>
         )}
-        <div ref={messagesEndRef} />
+        <div ref={messagesEndRef} className="h-1" />
       </div>
 
-      {/* ── Attachment preview ── */}
-      {attachmentPreview && (
-        <div className="shrink-0 border-t border-white/10 bg-white/[0.03] px-4 py-2">
-          <div className="flex items-center gap-3">
-            <img
-              src={attachmentPreview}
-              alt="Adjunto"
-              className="h-14 w-14 rounded-xl object-cover"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs text-white/60">
-                {attachment?.name}
-              </p>
-              <p className="text-[10px] text-white/35">
-                {attachment?.size
-                  ? `${(attachment.size / 1024).toFixed(0)} KB`
-                  : ""}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setAttachment(null);
-                setAttachmentPreview(null);
-              }}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/50 transition hover:bg-white/10"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* ── Preguntas rápidas (tarifa, servicios...) ── */}
-      {quickTopics.length > 0 && other && me?.id !== other.id && (
-        <div className="shrink-0 border-t border-white/10 bg-white/[0.03] px-3 pt-2.5">
+      {quickTopics.length > 0 && other && me?.id !== other.id && !chatState.iBlocked && !chatState.theyBlocked && (
+        <div className="shrink-0 border-t border-white/[0.06] bg-[#120c19]/70 px-3 pt-2.5 backdrop-blur-xl">
           <p className="mb-1.5 flex items-center gap-1 px-1 text-[10px] uppercase tracking-wide text-white/35">
             <Zap className="h-3 w-3 text-fuchsia-300/70" />
             Pregunta rápida
@@ -1041,7 +1100,7 @@ export default function ChatPage() {
 
       {/* ── Input bar ── */}
       {chatState.iBlocked || chatState.theyBlocked ? (
-        <div className="flex shrink-0 flex-col items-center gap-2 border-t border-white/10 bg-white/5 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] text-center md:pb-4">
+        <div className="flex shrink-0 flex-col items-center gap-2 border-t border-white/[0.07] bg-[#120c19]/80 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] text-center backdrop-blur-xl md:pb-4">
           <p className="flex items-center gap-2 text-[13px] text-white/60">
             <Ban className="h-4 w-4 text-white/40" />
             {chatState.iBlocked
@@ -1059,64 +1118,104 @@ export default function ChatPage() {
           )}
         </div>
       ) : (
-      <form
-        onSubmit={send}
-        /* El hueco de abajo deja pasar la barra de navegación fija del móvil:
-           sin él, el campo quedaba escondido detrás de ella. */
-        className="flex shrink-0 items-end gap-2 border-t border-white/10 bg-white/5 px-3 pt-3 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-3"
-      >
-        {!chatState.canSendImages ? (
-          /* Fotos sólo cuando la otra persona ya respondió: evita imágenes no pedidas. */
-          <button
-            type="button"
-            aria-label="Fotos no disponibles todavía"
-            onClick={() => showToast("Podrás enviar fotos cuando te responda.")}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/20 transition hover:bg-white/5"
-          >
-            <ImageOff className="h-4.5 w-4.5" />
-          </button>
-        ) : (
-        <label className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/40 transition hover:bg-white/10 hover:text-white/70">
-          <Paperclip className="h-4.5 w-4.5" />
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0] || null;
-              setAttachment(file);
-              if (!file) {
-                setAttachmentPreview(null);
-                return;
-              }
-              const reader = new FileReader();
-              reader.onload = () =>
-                setAttachmentPreview(String(reader.result || ""));
-              reader.readAsDataURL(file);
-            }}
-          />
-        </label>
-        )}
-        <input
-          ref={inputRef}
-          /* 16px: por debajo de ese tamaño Safari en iPhone hace zoom al
-             enfocar el campo y deja la página descuadrada. */
-          className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-base text-white placeholder-white/35 outline-none transition focus:border-white/20 focus:ring-1 focus:ring-fuchsia-500/20 md:text-sm"
-          placeholder="Escribe un mensaje..."
-          value={body}
-          onChange={(e) => {
-            setBody(e.target.value);
-            if (e.target.value.trim()) notifyTyping();
-          }}
-        />
-        <button
-          type="submit"
-          disabled={!body.trim() && !attachment}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-r from-fuchsia-600 to-violet-600 text-white transition hover:brightness-110 disabled:opacity-30 disabled:hover:brightness-100"
+        <form
+          onSubmit={send}
+          /* El hueco de abajo deja pasar la barra de navegación fija del móvil:
+             sin él, el campo quedaba escondido detrás de ella. */
+          className="shrink-0 border-t border-white/[0.07] bg-[#120c19]/80 px-2.5 pt-2.5 pb-[calc(4.75rem+env(safe-area-inset-bottom))] backdrop-blur-xl sm:px-4 md:pb-3"
         >
-          <Send className="h-4 w-4" />
-        </button>
-      </form>
+          {attachmentPreview && (
+            <div className="mb-2 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-2">
+              <img src={attachmentPreview} alt="Foto a enviar" className="h-14 w-14 rounded-xl object-cover" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs text-white/70">{attachment?.name}</p>
+                <p className="text-[10px] text-white/35">
+                  {attachment?.size ? `${(attachment.size / 1024).toFixed(0)} KB · se enviará al tocar enviar` : ""}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Quitar foto"
+                onClick={() => {
+                  setAttachment(null);
+                  setAttachmentPreview(null);
+                }}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-white/60 transition hover:bg-white/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+          <div className="flex items-end gap-2">
+            <div className="flex min-w-0 flex-1 items-end rounded-[24px] border border-white/10 bg-white/[0.06] pl-1 transition focus-within:border-fuchsia-400/40 focus-within:bg-white/[0.08] focus-within:shadow-[0_0_0_3px_rgba(217,70,239,0.10)]">
+              {!chatState.canSendImages ? (
+                /* Fotos sólo cuando la otra persona ya respondió: evita imágenes no pedidas. */
+                <button
+                  type="button"
+                  aria-label="Fotos no disponibles todavía"
+                  onClick={() => showToast("Podrás enviar fotos cuando te responda.")}
+                  className="flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-white/20"
+                >
+                  <ImageOff className="h-5 w-5" />
+                </button>
+              ) : (
+                <label
+                  aria-label="Adjuntar foto"
+                  className="flex h-11 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/45 transition hover:text-fuchsia-200"
+                >
+                  <ImagePlus className="h-5 w-5" />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] || null;
+                      e.target.value = "";
+                      setAttachment(file);
+                      if (!file) {
+                        setAttachmentPreview(null);
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => setAttachmentPreview(String(reader.result || ""));
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+              )}
+              <input
+                ref={inputRef}
+                /* 16px: por debajo de ese tamaño Safari en iPhone hace zoom al
+                   enfocar el campo y deja la página descuadrada. */
+                className="h-11 min-w-0 flex-1 bg-transparent pr-4 text-base text-white placeholder-white/35 outline-none md:text-[15px]"
+                placeholder="Escribe un mensaje…"
+                value={body}
+                onChange={(e) => {
+                  setBody(e.target.value);
+                  if (e.target.value.trim()) notifyTyping();
+                }}
+              />
+            </div>
+            <button
+              type="submit"
+              aria-label="Enviar"
+              disabled={!body.trim() && !attachment}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-fuchsia-500 to-violet-600 text-white shadow-[0_6px_18px_rgba(192,38,211,0.4)] transition hover:brightness-110 active:scale-95 disabled:opacity-30 disabled:shadow-none"
+            >
+              <Send className="h-[18px] w-[18px] -translate-x-px translate-y-px" />
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Foto en grande */}
+      {lightbox && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm" onClick={() => setLightbox(null)} role="dialog" aria-modal="true" aria-label="Foto">
+          <img src={lightbox} alt="Foto" className="max-h-full max-w-full rounded-2xl object-contain" />
+          <button type="button" aria-label="Cerrar" className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white" onClick={() => setLightbox(null)}>
+            <X className="h-5 w-5" />
+          </button>
+        </div>
       )}
 
       {encOptions && other && (
