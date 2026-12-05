@@ -587,6 +587,7 @@ model User {
   receivedMessages         Message[]             @relation("ReceivedMessages")
   blocksMade               UserBlock[]           @relation("BlocksMade")
   blocksReceived           UserBlock[]           @relation("BlocksReceived")
+  cafeReviews              CafeReview[]
   encountersAsClient       EncounterRequest[]    @relation("EncounterClient")
   encountersAsPro          EncounterRequest[]    @relation("EncounterProfessional")
   receivedRatings          ServiceRating[]       @relation("ProfileRatings")
@@ -2847,4 +2848,53 @@ model EncounterRequest {
   @@index([clientId, createdAt])
   @@index([professionalId, status])
   @@index([status, expiresAt])
+}
+
+/// Café con piernas: directorio propio, separado de moteles y establecimientos.
+/// Los datos de Google (rating, reseñas, fotos, horario) se guardan como caché
+/// y se refrescan cada mes (los términos de Google permiten guardarlos 30 días;
+/// el place_id se puede guardar indefinidamente).
+model Cafe {
+  id                String    @id @default(uuid()) @db.Uuid
+  slug              String    @unique
+  name              String
+  comuna            String
+  address           String
+  phone             String?
+  websiteUrl        String?
+  description       String?
+  latitude          Float?
+  longitude         Float?
+  photos            String[]  @default([])
+  googlePlaceId     String?   @unique
+  googleRating      Float?
+  googleRatingCount Int?
+  googleReviews     Json?
+  googlePhotos      Json?
+  googleMapsUri     String?
+  openingHours      Json?
+  googleSyncedAt    DateTime?
+  isPublished       Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  reviews CafeReview[]
+
+  @@index([isPublished, comuna])
+}
+
+/// Opiniones de usuarios de UZEED (una por usuario y café).
+model CafeReview {
+  id        String   @id @default(uuid()) @db.Uuid
+  cafeId    String   @db.Uuid
+  userId    String   @db.Uuid
+  stars     Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  cafe Cafe @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([cafeId, userId])
+  @@index([cafeId, createdAt])
 }

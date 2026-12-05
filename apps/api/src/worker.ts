@@ -2,6 +2,7 @@ import "dotenv/config";
 import { runStatsAlerts } from "./mcp/stats/alerts";
 import { sendWeeklyReport, weeklyConfig } from "./mcp/stats/weekly";
 import cron from "node-cron";
+import { syncStaleCafes } from "./cafes/service";
 import { prisma } from "./db";
 import { sendBillingNoticeEmail, sendExpiryEmail, smtpEnabled } from "./worker/email";
 import { tickPlanOffNotices } from "./worker/planOffNotices";
@@ -877,6 +878,15 @@ export function startWorker() {
     "0 9 * * 1",
     () => {
       weeklyStatsReportTick().catch((e) => console.error("[worker] weekly stats report error", e));
+    },
+    { timezone: "America/Santiago" },
+  );
+
+  // Café con piernas: refresco de los datos de Google (rating, reseñas, fotos).
+  cron.schedule(
+    "40 4 * * *",
+    () => {
+      syncStaleCafes().catch((e) => console.error("[worker] cafes sync error", e));
     },
     { timezone: "America/Santiago" },
   );

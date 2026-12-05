@@ -5,6 +5,7 @@ import { TAG_LANDINGS, tagLandingHref } from "../lib/escortSearchLandings";
 import { cleanProfileHref } from "../lib/profileUrl";
 import { COMUNAS } from "../lib/comunas";
 import { fetchMotelDirectory, motelHref, motelsForComuna } from "../lib/motels";
+import { cafeHref, cafesForComuna, fetchCafeDirectory } from "../lib/cafes";
 import { MOTEL_OWNER_LANDINGS } from "../lib/motelOwnerLandings";
 import { TUBE_CATEGORIES, channelHref, videoHref } from "../lib/tube";
 import { HOT_LANDINGS } from "../lib/hotLandings";
@@ -265,6 +266,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     getEstablishmentIds(),
     fetchMotelDirectory(),
   ]);
+  const cafes = await fetchCafeDirectory();
+
+  // ── Café con piernas: sólo comunas con cafés y la ficha de cada uno ──
+  if (cafes.length) {
+    add("/cafe-con-piernas", "daily", 0.85);
+    for (const comuna of COMUNAS) {
+      if (cafesForComuna(cafes, comuna).inside.length) add(`/cafe-con-piernas/${comuna.slug}`, "daily", 0.8);
+    }
+    for (const cafe of cafes) {
+      const edited = new Date(cafe.updatedAt);
+      add(cafeHref(cafe), "weekly", 0.7, Number.isNaN(edited.getTime()) ? undefined : edited);
+    }
+  }
 
   // ── Moteles: landing por comuna + ficha de cada motel ──
   // Sólo las comunas con moteles propios o cercanos: las demás son noindex.
