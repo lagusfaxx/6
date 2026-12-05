@@ -17,6 +17,7 @@ import {
 } from "./lib/notificationEmail";
 import { buildUnsubscribeUrl } from "./lib/emailPrefsToken";
 import { sendInAppAndPush } from "./lib/sendReminder";
+import { expireEncounterRequests } from "./encounters/service";
 import { randomBytes } from "crypto";
 import { calculateReferralPayout } from "./referral/payout";
 import { validatePendingRedemptions } from "./referral/redeem";
@@ -853,6 +854,10 @@ async function tick() {
  * Can be called from the main API process or run standalone.
  */
 export function startWorker() {
+  // Solicitudes de encuentro sin respuesta: vencen y el cliente recibe la tarjeta.
+  cron.schedule("* * * * *", () => {
+    expireEncounterRequests().catch((err) => console.error("[worker] encounters expiry failed:", err?.message || err));
+  });
   console.log("[worker] started");
 
   cron.schedule("0 * * * *", () => {

@@ -17,6 +17,17 @@ import {
 import { connectRealtime } from "../../../lib/realtime";
 import Avatar from "../../../components/Avatar";
 import {
+  ENCOUNTER_REQUEST_PREFIX,
+  ENCOUNTER_RESULT_PREFIX,
+  EncounterRequestCard,
+  EncounterResultCard,
+  EncounterSheet,
+  type Encounter,
+  type EncounterDraft,
+  type EncounterOptions,
+} from "../../../components/chat/Encounter";
+import { ChatMenu, ReportSheet, type ChatState } from "../../../components/chat/ChatSafety";
+import {
   AlertTriangle,
   ArrowLeft,
   MapPin,
@@ -27,6 +38,9 @@ import {
   Hotel,
   DollarSign,
   Zap,
+  CalendarHeart,
+  Ban,
+  ImageOff,
 } from "lucide-react";
 
 type Message = {
@@ -60,6 +74,8 @@ type ConversationResponse = {
   messages: Message[];
   other: ChatUser;
   quickReplies?: QuickReplyTopic[];
+  chat?: ChatState;
+  encounters?: Record<string, Encounter>;
 };
 
 type MotelBooking = {
@@ -138,6 +154,15 @@ export default function ChatPage() {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /* Avisos que no deben tapar el chat (no se pudo enviar, foto sin permiso...). */
+  const [toast, setToast] = useState<string | null>(null);
+  const [chatState, setChatState] = useState<ChatState>({ iBlocked: false, theyBlocked: false, canSendImages: true });
+  const [encounters, setEncounters] = useState<Record<string, Encounter>>({});
+  const [encOptions, setEncOptions] = useState<EncounterOptions | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [encBusy, setEncBusy] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const [activeBooking, setActiveBooking] = useState<MotelBooking | null>(null);
   const [bookingBusy, setBookingBusy] = useState(false);
@@ -192,10 +217,103 @@ export default function ChatPage() {
       apiFetch<ConversationResponse>(`/messages/${userId}`),
     ]);
     setMe(meResp.user);
+    applyConversation(msgResp);
+    await loadBookingState(meResp.user);
+    await loadEncounterOptions(meResp.user, msgResp.other);
+  }
+
+  function applyConversation(msgResp: ConversationResponse) {
     setMessages(msgResp.messages);
     setOther(msgResp.other);
     setQuickTopics(msgResp.quickReplies || []);
-    await loadBookingState(meResp.user);
+    if (msgResp.chat) setChatState(msgResp.chat);
+    setEncounters(msgResp.encounters || {});
+  }
+
+  /** El botón "Solicitar encuentro" es sólo para clientes en el chat con una profesional. */
+  async function loadEncounterOptions(profile: MeResponse["user"] | null, peer: ChatUser | null) {
+    const type = String(profile?.profileType || "").toUpperCase();
+    if (!peer || peer.profileType !== "PROFESSIONAL" || !["CLIENT", "VIEWER"].includes(type)) {
+      setEncOptions(null);
+      return;
+    }
+    try {
+      setEncOptions(await apiFetch<EncounterOptions>(`/encounters/options/${userId}`));
+    } catch {
+      setEncOptions(null);
+    }
+  }
+
+  function showToast(text: string) {
+    setToast(text);
+    window.setTimeout(() => setToast((t) => (t === text ? null : t)), 4500);
+  }
+
+  function errorText(e: any, fallback: string): string {
+    return e?.body?.message || (typeof e?.message === "string" && !/^[A-Z_]+/.test(e.message) ? e.message : "") || fallback;
+  }
+
+  async function submitEncounter(draft: EncounterDraft): Promise<string | null> {
+    try {
+      const res = await apiFetch<{ message: Message; encounter: Encounter }>("/encounters", {
+        method: "POST",
+        body: JSON.stringify({ professionalId: userId, ...draft }),
+      });
+      setMessages((prev) => (prev.some((m) => m.id === res.message.id) ? prev : [...prev, res.message]));
+      setEncounters((prev) => ({ ...prev, [res.encounter.id]: res.encounter }));
+      setEncOptions((o) => (o ? { ...o, pendingId: res.encounter.id } : o));
+      setSheetOpen(false);
+      return null;
+    } catch (e: any) {
+      return errorText(e, "No se pudo enviar la solicitud. Intenta de nuevo.");
+    }
+  }
+
+  async function respondEncounter(id: string, accept: boolean) {
+    setEncBusy(id);
+    try {
+      const res = await apiFetch<{ encounter: Encounter }>(`/encounters/${id}/${accept ? "accept" : "reject"}`, { method: "POST" });
+      setEncounters((prev) => ({ ...prev, [id]: res.encounter }));
+      await refreshConversationSilently();
+    } catch (e: any) {
+      showToast(errorText(e, "No se pudo responder la solicitud."));
+      await refreshConversationSilently();
+    } finally {
+      setEncBusy(null);
+    }
+  }
+
+  async function cancelEncounter(id: string) {
+    setEncBusy(id);
+    try {
+      const res = await apiFetch<{ encounter: Encounter }>(`/encounters/${id}/cancel`, { method: "POST" });
+      setEncounters((prev) => ({ ...prev, [id]: res.encounter }));
+      setEncOptions((o) => (o ? { ...o, pendingId: null } : o));
+    } catch (e: any) {
+      showToast(errorText(e, "No se pudo cancelar."));
+      await refreshConversationSilently();
+    } finally {
+      setEncBusy(null);
+    }
+  }
+
+  async function setBlocked(block: boolean, reason?: string) {
+    try {
+      await apiFetch(`/messages/${userId}/block`, {
+        method: block ? "POST" : "DELETE",
+        ...(block ? { body: JSON.stringify(reason ? { report: true, reason } : {}) } : {}),
+      });
+      setChatState((s) => ({ ...s, iBlocked: block }));
+      showToast(
+        reason
+          ? "Gracias por avisarnos. Lo bloqueamos y el equipo revisará el caso."
+          : block
+            ? "Bloqueado. No podrá escribirte."
+            : "Desbloqueado.",
+      );
+    } catch (e: any) {
+      showToast(errorText(e, "No se pudo completar la acción."));
+    }
   }
 
   useEffect(() => {
@@ -227,10 +345,9 @@ export default function ChatPage() {
       const msgResp = await apiFetch<ConversationResponse>(
         `/messages/${userId}`,
       );
-      setMessages(msgResp.messages);
-      setOther(msgResp.other);
-      setQuickTopics(msgResp.quickReplies || []);
+      applyConversation(msgResp);
       await loadBookingState(me);
+      if (encOptions) await loadEncounterOptions(me, msgResp.other);
     } catch {
       // silent polling
     }
@@ -307,6 +424,7 @@ export default function ChatPage() {
       if (
         [
           "message",
+          "encounter",
           "booking:new",
           "booking:update",
         ].includes(event.type)
@@ -382,8 +500,11 @@ export default function ChatPage() {
           body: form,
         });
         if (!res.ok) {
-          const t = await res.text().catch(() => "");
-          throw new Error(`ATTACHMENT_FAILED ${res.status}: ${t}`);
+          const j: any = await res.json().catch(() => ({}));
+          if (j?.error === "IMAGE_NEEDS_REPLY") setChatState((s) => ({ ...s, canSendImages: false }));
+          setAttachment(null);
+          setAttachmentPreview(null);
+          throw { body: { message: j?.message || "No se pudo enviar la foto." } };
         }
         const payload = (await res.json()) as { message: Message };
         setMessages((prev) => [...prev, payload.message]);
@@ -402,7 +523,8 @@ export default function ChatPage() {
         setBody("");
       }
     } catch (e: any) {
-      setError(e?.message || "No se pudo enviar el mensaje");
+      if (e?.body?.error === "CHAT_BLOCKED") await refreshConversationSilently();
+      showToast(errorText(e, "No se pudo enviar el mensaje"));
     }
   }
 
@@ -442,6 +564,8 @@ export default function ChatPage() {
     String(me?.profileType || "").toUpperCase() === "ESTABLISHMENT";
   const isClientChat = String(me?.profileType || "").toUpperCase() === "CLIENT";
   const hasMotelBooking = Boolean(activeBooking);
+  const canRequestEncounter =
+    Boolean(encOptions?.enabled) && !encOptions?.pendingId && !chatState.iBlocked && !chatState.theyBlocked;
 
   const bookingMapsLink = activeBooking
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([activeBooking.establishmentAddress || "", activeBooking.establishmentCity || ""].join(" ").trim() || "motel")}`
@@ -532,7 +656,7 @@ export default function ChatPage() {
               {other?.displayName || other?.username || "Chat"}
             </span>
             {other && (
-              <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/40">
+              <span className={`shrink-0 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white/40 ${canRequestEncounter ? "hidden sm:inline" : ""}`}>
                 {profileLabel(other.profileType)}
               </span>
             )}
@@ -547,6 +671,24 @@ export default function ChatPage() {
           </p>
         </div>
 
+        {canRequestEncounter && (
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            className="flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-fuchsia-600 to-violet-600 px-3 py-2 text-[12px] font-semibold text-white shadow-[0_6px_18px_rgba(192,38,211,0.35)] transition hover:brightness-110"
+          >
+            <CalendarHeart className="h-4 w-4" />
+            <span className="hidden min-[380px]:inline">Agendar</span>
+          </button>
+        )}
+        {other && me?.id !== other.id && (
+          <ChatMenu
+            iBlocked={chatState.iBlocked}
+            onBlock={() => setBlocked(true)}
+            onUnblock={() => setBlocked(false)}
+            onReport={() => setReportOpen(true)}
+          />
+        )}
       </div>
 
       {/* ── Booking card ── */}
@@ -709,6 +851,21 @@ export default function ChatPage() {
                 ? "Toca una pregunta para ver la respuesta al instante, o escribe tu mensaje."
                 : "Inicia la conversación"}
             </p>
+            {canRequestEncounter && (
+              <button
+                type="button"
+                onClick={() => setSheetOpen(true)}
+                className="mt-5 flex items-center gap-3 rounded-2xl border border-fuchsia-400/25 bg-gradient-to-br from-fuchsia-500/15 to-violet-500/10 px-4 py-3 text-left transition hover:from-fuchsia-500/25"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-fuchsia-500/25">
+                  <CalendarHeart className="h-5 w-5 text-fuchsia-100" />
+                </span>
+                <span>
+                  <span className="block text-[13px] font-semibold text-white">Solicitar encuentro</span>
+                  <span className="block text-[11px] text-white/50">Elige cuándo y dónde · responde por WhatsApp</span>
+                </span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-1">
@@ -729,6 +886,37 @@ export default function ChatPage() {
                     : null;
                   const prevMsg = idx > 0 ? group.messages[idx - 1] : null;
                   const sameAuthor = prevMsg?.fromId === m.fromId;
+                  const otherName = other?.displayName || other?.username || "";
+
+                  if (m.body.startsWith(ENCOUNTER_REQUEST_PREFIX) || m.body.startsWith(ENCOUNTER_RESULT_PREFIX)) {
+                    const isRequest = m.body.startsWith(ENCOUNTER_REQUEST_PREFIX);
+                    const enc = encounters[m.body.slice((isRequest ? ENCOUNTER_REQUEST_PREFIX : ENCOUNTER_RESULT_PREFIX).length)];
+                    if (!enc && !isRequest) return null;
+                    const proName = enc && me?.id === enc.professionalId ? me?.displayName || me?.username || "" : otherName;
+                    return (
+                      <div key={m.id} className={`flex ${isMine ? "justify-end" : "justify-start"} mt-3`}>
+                        {isRequest ? (
+                          <EncounterRequestCard
+                            enc={enc}
+                            viewerId={me?.id}
+                            otherName={otherName}
+                            busy={encBusy === enc?.id}
+                            onRespond={respondEncounter}
+                            onCancel={cancelEncounter}
+                            time={formatTime(m.createdAt)}
+                          />
+                        ) : (
+                          <EncounterResultCard
+                            enc={enc}
+                            viewerId={me?.id}
+                            proName={proName}
+                            onWrite={() => inputRef.current?.focus()}
+                            time={formatTime(m.createdAt)}
+                          />
+                        )}
+                      </div>
+                    );
+                  }
 
                   return (
                     <div
@@ -840,13 +1028,54 @@ export default function ChatPage() {
         </div>
       )}
 
+      {/* ── Avisos breves ── */}
+      {toast && (
+        <div className="pointer-events-none relative z-20 shrink-0">
+          <div className="absolute inset-x-0 bottom-2 flex justify-center px-4">
+            <p className="pointer-events-auto max-w-sm rounded-2xl border border-white/10 bg-[#1c1424]/95 px-4 py-2.5 text-center text-[12px] text-white/85 shadow-[0_10px_30px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+              {toast}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* ── Input bar ── */}
+      {chatState.iBlocked || chatState.theyBlocked ? (
+        <div className="flex shrink-0 flex-col items-center gap-2 border-t border-white/10 bg-white/5 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))] text-center md:pb-4">
+          <p className="flex items-center gap-2 text-[13px] text-white/60">
+            <Ban className="h-4 w-4 text-white/40" />
+            {chatState.iBlocked
+              ? `Bloqueaste a ${other?.displayName || other?.username || "este perfil"}.`
+              : "No puedes responder a esta conversación."}
+          </p>
+          {chatState.iBlocked && (
+            <button
+              type="button"
+              onClick={() => setBlocked(false)}
+              className="rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-[12px] font-medium text-white/80 transition hover:bg-white/10"
+            >
+              Desbloquear
+            </button>
+          )}
+        </div>
+      ) : (
       <form
         onSubmit={send}
         /* El hueco de abajo deja pasar la barra de navegación fija del móvil:
            sin él, el campo quedaba escondido detrás de ella. */
         className="flex shrink-0 items-end gap-2 border-t border-white/10 bg-white/5 px-3 pt-3 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-3"
       >
+        {!chatState.canSendImages ? (
+          /* Fotos sólo cuando la otra persona ya respondió: evita imágenes no pedidas. */
+          <button
+            type="button"
+            aria-label="Fotos no disponibles todavía"
+            onClick={() => showToast("Podrás enviar fotos cuando te responda.")}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/20 transition hover:bg-white/5"
+          >
+            <ImageOff className="h-4.5 w-4.5" />
+          </button>
+        ) : (
         <label className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-white/40 transition hover:bg-white/10 hover:text-white/70">
           <Paperclip className="h-4.5 w-4.5" />
           <input
@@ -867,7 +1096,9 @@ export default function ChatPage() {
             }}
           />
         </label>
+        )}
         <input
+          ref={inputRef}
           /* 16px: por debajo de ese tamaño Safari en iPhone hace zoom al
              enfocar el campo y deja la página descuadrada. */
           className="min-w-0 flex-1 rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-base text-white placeholder-white/35 outline-none transition focus:border-white/20 focus:ring-1 focus:ring-fuchsia-500/20 md:text-sm"
@@ -886,7 +1117,26 @@ export default function ChatPage() {
           <Send className="h-4 w-4" />
         </button>
       </form>
+      )}
 
+      {encOptions && other && (
+        <EncounterSheet
+          open={sheetOpen}
+          onClose={() => setSheetOpen(false)}
+          proName={other.displayName || other.username}
+          options={encOptions}
+          onSubmit={submitEncounter}
+        />
+      )}
+      <ReportSheet
+        open={reportOpen}
+        name={other?.displayName || other?.username || "este perfil"}
+        onClose={() => setReportOpen(false)}
+        onSubmit={async (reason) => {
+          await setBlocked(true, reason);
+          setReportOpen(false);
+        }}
+      />
     </div>
   );
 }

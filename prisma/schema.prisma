@@ -585,6 +585,10 @@ model User {
   profilePaymentIntents    PaymentIntent[]       @relation("ProfilePaymentIntents")
   sentMessages             Message[]             @relation("SentMessages")
   receivedMessages         Message[]             @relation("ReceivedMessages")
+  blocksMade               UserBlock[]           @relation("BlocksMade")
+  blocksReceived           UserBlock[]           @relation("BlocksReceived")
+  encountersAsClient       EncounterRequest[]    @relation("EncounterClient")
+  encountersAsPro          EncounterRequest[]    @relation("EncounterProfessional")
   receivedRatings          ServiceRating[]       @relation("ProfileRatings")
   givenRatings             ServiceRating[]       @relation("GivenRatings")
   receivedProfileReviews   ProfileReviewSurvey[] @relation("ProfileReviewsReceived")
@@ -2793,4 +2797,54 @@ model AdCampaignDay {
   campaign AdCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   @@id([campaignId, day])
+}
+
+/// Una persona bloqueó a otra en el chat: ninguna de las dos puede escribirle a la otra.
+model UserBlock {
+  id        String   @id @default(uuid()) @db.Uuid
+  blockerId String   @db.Uuid
+  blockedId String   @db.Uuid
+  /// Si además lo reportó al equipo.
+  reported  Boolean  @default(false)
+  reason    String?
+  createdAt DateTime @default(now())
+
+  blocker User @relation("BlocksMade", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+/// Solicitud de encuentro que un cliente envía desde el chat; la profesional
+/// la acepta o rechaza desde WhatsApp (botones) o desde el mismo chat.
+/// status: PENDING, ACCEPTED, REJECTED, EXPIRED, CANCELLED.
+model EncounterRequest {
+  id             String    @id @default(uuid()) @db.Uuid
+  clientId       String    @db.Uuid
+  professionalId String    @db.Uuid
+  status         String    @default("PENDING")
+  /// "Lo antes posible": sin día ni hora.
+  asap           Boolean   @default(false)
+  /// AAAA-MM-DD y HH:MM (hora de Chile).
+  date           String?
+  time           String?
+  /// SU_LUGAR (donde atiende ella) o DOMICILIO (ella se desplaza).
+  place          String
+  comuna         String?
+  comment        String?
+  expiresAt      DateTime
+  respondedAt    DateTime?
+  /// Por dónde respondió: WHATSAPP o APP.
+  respondedVia   String?
+  /// wamid del aviso de WhatsApp, para reconocer la respuesta.
+  waMessageId    String?
+  createdAt      DateTime  @default(now())
+
+  client       User @relation("EncounterClient", fields: [clientId], references: [id], onDelete: Cascade)
+  professional User @relation("EncounterProfessional", fields: [professionalId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, createdAt])
+  @@index([professionalId, status])
+  @@index([status, expiresAt])
 }

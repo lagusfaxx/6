@@ -1,5 +1,6 @@
 "use client";
 
+import { encounterPreview } from "../../../components/chat/Encounter";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch, resolveMediaUrl } from "../../../lib/api";
@@ -243,7 +244,7 @@ export default function AdminChatsPage() {
                           </div>
                           {c.lastMessage && (
                             <p className="mt-0.5 truncate text-xs text-white/40">
-                              {c.lastMessage.body}
+                              {encounterPreview(c.lastMessage.body) ?? c.lastMessage.body}
                             </p>
                           )}
                           <p className="mt-0.5 text-[10px] text-white/30">
@@ -347,7 +348,7 @@ export default function AdminChatsPage() {
                                 {userName(sender)}
                               </p>
                               <p className="whitespace-pre-wrap break-words text-sm text-white/90">
-                                {m.body}
+                                {encounterPreview(m.body) ?? m.body}
                               </p>
                               <p className="mt-1 text-right text-[9px] text-white/30">
                                 {new Date(m.createdAt).toLocaleString("es-CL")}

@@ -275,6 +275,55 @@ export async function sendCloudText(to: string, text: string): Promise<SendResul
   return cloudSend({ to, type: "text", text: { body: text, preview_url: false } });
 }
 
+/** Mensaje con botones de respuesta (hasta 3). Solo dentro de la ventana de 24 h. */
+export async function sendCloudButtons(
+  to: string,
+  text: string,
+  buttons: { id: string; title: string }[],
+): Promise<SendResult> {
+  return cloudSend({
+    to,
+    type: "interactive",
+    interactive: {
+      type: "button",
+      body: { text: text.slice(0, 1024) },
+      action: { buttons: buttons.slice(0, 3).map((b) => ({ type: "reply", reply: { id: b.id, title: b.title.slice(0, 20) } })) },
+    },
+  });
+}
+
+/** Plantilla con variables de cuerpo y botones de respuesta rápida con payload. */
+export async function sendCloudQuickReplyTemplate(
+  to: string,
+  template: string,
+  body: string[],
+  payloads: string[],
+): Promise<SendResult> {
+  return cloudSend({
+    to,
+    type: "template",
+    template: {
+      name: template,
+      language: { code: TEMPLATE_LANG },
+      components: [
+        { type: "body", parameters: body.map((text) => ({ type: "text", text: sanitizeParam(text, 300) })) },
+        ...payloads.map((payload, i) => ({
+          type: "button",
+          sub_type: "quick_reply",
+          index: String(i),
+          parameters: [{ type: "payload", payload }],
+        })),
+      ],
+    },
+  });
+}
+
+/** ¿La profesional escribió al bot en las últimas ~24 h? (se le puede mandar texto libre). */
+export async function isServiceWindowOpen(prisma: PrismaClient, to: string): Promise<boolean> {
+  const contact = await prisma.whatsAppContact.findUnique({ where: { waId: to } });
+  return Boolean(contact && Date.now() - contact.lastInboundAt.getTime() < SERVICE_WINDOW_MS);
+}
+
 /** Reacción a un mensaje recibido (confirma que la respuesta se envió). */
 export async function sendCloudReaction(to: string, messageId: string, emoji: string): Promise<SendResult> {
   return cloudSend({ to, type: "reaction", reaction: { message_id: messageId, emoji } });
@@ -411,6 +460,8 @@ async function relayedMessageText(prisma: PrismaClient, payload: Record<string, 
     : null;
   const body = message?.body ?? String(payload?.body || "");
   if (body.startsWith("ATTACHMENT_IMAGE:")) return "📷 Te envió una foto";
+  if (body.startsWith("ENCOUNTER_REQUEST:")) return "📅 Te envió una solicitud de encuentro";
+  if (body.startsWith("ENCOUNTER_RESULT:")) return "📅 Respuesta a una solicitud de encuentro";
   return body.trim().slice(0, 1000) || "-";
 }
 
@@ -545,6 +596,8 @@ export async function maybeNotifyByWhatsApp(
   // SMS_MODE=primary: los avisos van solo por SMS aunque haya WhatsApp.
   const provider = smsOn && process.env.SMS_MODE === "primary" ? null : getWhatsAppProvider();
   if ((!provider && !smsOn) || !type) return;
+  // El que crea el aviso ya mandó su propio WhatsApp (ej. solicitud de encuentro con botones).
+  if (payload?.skipWhatsApp === true) return;
   const rule = RULES[type];
   if (!rule) return;
 
