@@ -75,7 +75,21 @@ export default function AgeGate() {
       </div>
 
       {/* Tarjeta */}
-      <div className="relative w-full max-w-md rounded-3xl border border-white/10 bg-[#0d0b16]/90 p-7 text-center shadow-[0_24px_80px_rgba(0,0,0,0.6)] backdrop-blur-2xl sm:p-9">
+      <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-white/10 bg-[#0d0b16]/90 p-7 text-center shadow-[0_24px_80px_rgba(0,0,0,0.6)] backdrop-blur-2xl sm:p-9">
+        {/* Imagen de cabecera: es lo primero que se ve, así que debe ser lo
+            más grande de la pantalla. Si no, PageSpeed toma como elemento
+            principal la foto de un perfil que queda debajo del aviso y que
+            llega mucho después. lazy: oculta (quien ya confirmó) no se baja. */}
+        <img
+          src="/brand/age-gate-bg.webp"
+          alt=""
+          aria-hidden
+          loading="lazy"
+          decoding="async"
+          width={1200}
+          height={675}
+          className="-mx-7 -mt-7 mb-6 block aspect-[16/9] w-[calc(100%+3.5rem)] max-w-none object-cover sm:-mx-9 sm:-mt-9 sm:w-[calc(100%+4.5rem)]"
+        />
         {/* h2, no h1: el título del modal no debe competir con el h1 real de
             cada página — dos h1 en el DOM confunden la jerarquía para Google. */}
         <h2 id="age-gate-title" className="text-2xl font-extrabold tracking-tight text-white sm:text-[1.7rem]">
