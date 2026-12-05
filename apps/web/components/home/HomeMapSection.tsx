@@ -118,18 +118,41 @@ export default function HomeMapSection({ fullBleed = false }: Props) {
         ? "tu ubicación"
         : null;
 
-  /* Monta el mapa recién cuando la sección se acerca al viewport. */
+  /* Monta el mapa recién cuando la sección se acerca al viewport Y la
+     persona ya tocó, deslizó o escribió algo (o pasaron 8 s desde la carga).
+     Mapbox pesa ~1,9 MB de JS: cargado al abrir, trababa el teléfono varios
+     segundos justo cuando se dibujan los perfiles (PageSpeed: TBT ~1 s). */
+  const [interacted, setInteracted] = useState(false);
+  useEffect(() => {
+    if (interacted) return;
+    const go = () => setInteracted(true);
+    const evs = ["pointerdown", "scroll", "keydown", "wheel", "touchstart"] as const;
+    evs.forEach((ev) => window.addEventListener(ev, go, { once: true, passive: true }));
+    let timer: number | undefined;
+    const arm = () => {
+      timer = window.setTimeout(go, 8000);
+    };
+    if (document.readyState === "complete") arm();
+    else window.addEventListener("load", arm, { once: true });
+    return () => {
+      evs.forEach((ev) => window.removeEventListener(ev, go));
+      window.removeEventListener("load", arm);
+      window.clearTimeout(timer);
+    };
+  }, [interacted]);
+
+  const [near, setNear] = useState(false);
   useEffect(() => {
     const el = sectionRef.current;
-    if (!el || visible) return;
+    if (!el || near) return;
     if (typeof IntersectionObserver !== "function") {
-      setVisible(true);
+      setNear(true);
       return;
     }
     const io = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
-          setVisible(true);
+          setNear(true);
           io.disconnect();
         }
       },
@@ -137,7 +160,11 @@ export default function HomeMapSection({ fullBleed = false }: Props) {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [visible]);
+  }, [near]);
+
+  useEffect(() => {
+    if (near && interacted && !visible) setVisible(true);
+  }, [near, interacted, visible]);
 
   /* Pide los perfiles a RADIUS_KM de un punto. Con replace se empieza de
      cero (cambió la ubicación del cliente); si no, se suman a los que ya
