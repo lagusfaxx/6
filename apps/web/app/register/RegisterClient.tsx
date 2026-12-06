@@ -3,6 +3,7 @@
 import type React from "react";
 import { TrialText } from "../../lib/billingPublic";
 import { useEffect, useMemo, useState, useRef } from "react";
+import { shrinkImage } from "../../lib/shrinkImage";
 import { useSearchParams } from "next/navigation";
 import AuthForm, { type RegisterFormData } from "../../components/AuthForm";
 import ProfessionalRegisterForm from "../../components/ProfessionalRegisterForm";
@@ -107,13 +108,15 @@ export default function RegisterClient() {
   const [registeredEmail, setRegisteredEmail] = useState("");
   const [pendingFormData, setPendingFormData] = useState<RegisterFormData | null>(null);
   const [registerError, setRegisterError] = useState<string | null>(null);
-  /* Sólo se escribe: la pantalla que lo leía era la de "registro recibido",
-     que ahora es el propio estudio. Se mantiene para no soltar el flag a
-     media creación de cuenta. */
-  const [, setRegistering] = useState(false);
+  /* Mientras se crea la cuenta el botón queda bloqueado: con fotos pesadas
+     tardaba y la gente apretaba decenas de veces, mandando varias subidas
+     a la vez. */
+  const [registering, setRegistering] = useState(false);
+  const creatingRef = useRef(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
   const [galleryPreviews, setGalleryPreviews] = useState<string[]>([]);
+  const [processingPhotos, setProcessingPhotos] = useState(false);
   // Email already verified in this visit. /auth/register only spends the
   // verification once the account is created, so if it rejects the photos the
   // user fixes them and resubmits without asking for a new code.
@@ -243,6 +246,8 @@ export default function RegisterClient() {
   // no separate upload step (and therefore no "account created without photos"
   // state) for this flow.
   async function createAccountFromGoogle(data: RegisterFormData) {
+    if (creatingRef.current) return;
+    creatingRef.current = true;
     setRegistering(true);
     setRegisterError(null);
 
@@ -250,6 +255,7 @@ export default function RegisterClient() {
     if (galleryFiles.length < MIN_PHOTOS) {
       setRegisterError(`Debes subir al menos ${MIN_PHOTOS} fotos para continuar.`);
       trackRegister("reg_fail", { flow: "PROFESSIONAL", google: true, message: "Faltan fotos" });
+      creatingRef.current = false;
       setRegistering(false);
       return;
     }
@@ -269,19 +275,21 @@ export default function RegisterClient() {
         "No pudimos crear tu cuenta. Intenta de nuevo.";
       setRegisterError(msg);
       trackRegister("reg_fail", { flow: "PROFESSIONAL", google: true, message: msg });
+      creatingRef.current = false;
       setRegistering(false);
       return;
     }
 
     trackRegister("reg_done", { flow: "PROFESSIONAL", google: true });
-    setRegistering(false);
+    // Se queda bloqueado: viene el cambio de página.
     goToStudio();
   }
 
   // After email verified, create the account. Professionals send their photos
   // in the same request: the account only exists once the gallery is valid.
   async function createAccountAfterVerification(data: RegisterFormData | null = pendingFormData) {
-    if (!data) return;
+    if (!data || creatingRef.current) return;
+    creatingRef.current = true;
     setVerifiedEmail(data.email.trim().toLowerCase());
     setRegistering(true);
     setRegisterError(null);
@@ -290,6 +298,7 @@ export default function RegisterClient() {
       setRegisterError(`Debes subir al menos ${MIN_PHOTOS} fotos para continuar.`);
       trackRegister("reg_fail", { flow: profileType, message: "Faltan fotos" });
       setStep("form");
+      creatingRef.current = false;
       setRegistering(false);
       return;
     }
@@ -308,12 +317,13 @@ export default function RegisterClient() {
       setRegisterError(msg);
       trackRegister("reg_fail", { flow: profileType, message: msg });
       setStep("form");
+      creatingRef.current = false;
       setRegistering(false);
       return;
     }
 
     trackRegister("reg_done", { flow: profileType });
-    setRegistering(false);
+    // Se queda bloqueado: viene el cambio de página.
     if (isBusinessProfile) {
       goToStudio();
     } else {
@@ -338,22 +348,25 @@ export default function RegisterClient() {
     }
   }
 
-  function handleGalleryAdd(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleGalleryAdd(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    const valid: File[] = [];
-    for (const file of files) {
-      if (!file.type.startsWith("image/")) continue;
-      if (file.size > 10 * 1024 * 1024) continue;
-      valid.push(file);
-    }
-    const remaining = MAX_PHOTOS - galleryFiles.length;
-    const toAdd = valid.slice(0, remaining);
-    if (toAdd.length > 0) {
-      setGalleryFiles((prev) => [...prev, ...toAdd]);
-      setGalleryPreviews((prev) => [...prev, ...toAdd.map((f) => URL.createObjectURL(f))]);
-    }
     e.target.value = "";
+    if (!files.length) return;
+    const remaining = MAX_PHOTOS - galleryFiles.length;
+    const picked = files.filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name)).slice(0, remaining);
+    setProcessingPhotos(true);
+    try {
+      // Achicadas y en memoria: suben rápido y no se "pierden" en Android.
+      const ready = (await Promise.all(picked.map((f) => shrinkImage(f)))).filter(
+        (f): f is File => Boolean(f && f.size <= 10 * 1024 * 1024),
+      );
+      if (ready.length) {
+        setGalleryFiles((prev) => [...prev, ...ready].slice(0, MAX_PHOTOS));
+        setGalleryPreviews((prev) => [...prev, ...ready.map((f) => URL.createObjectURL(f))].slice(0, MAX_PHOTOS));
+      }
+    } finally {
+      setProcessingPhotos(false);
+    }
   }
 
   function removeGalleryItem(idx: number) {
@@ -702,6 +715,8 @@ export default function RegisterClient() {
                     setTermsAccepted(false);
                   }}
                   galleryFiles={galleryFiles}
+                  submitting={registering}
+                  processingPhotos={processingPhotos}
                   galleryPreviews={galleryPreviews}
                   onGalleryAdd={handleGalleryAdd}
                   onGalleryRemove={removeGalleryItem}
