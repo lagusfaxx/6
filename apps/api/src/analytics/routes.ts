@@ -276,7 +276,7 @@ analyticsRouter.get(
       prisma.user.count({ where: { createdAt: { gte: today } } }),
       // Active users today
       prisma.user.count({
-        where: { OR: [{ isOnline: true }, { lastSeen: { gte: today } }] },
+        where: { lastSeen: { gte: today } },
       }),
       // Top user actions
       prisma.userAction.groupBy({

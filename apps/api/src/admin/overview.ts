@@ -94,12 +94,12 @@ export async function buildAdminOverview() {
     prisma.user.count(users({ createdAt: { gte: sevenDaysAgo } })),
     prisma.user.count(users({ createdAt: { gte: fourteenDaysAgo, lt: sevenDaysAgo } })),
     prisma.user.count(users({ createdAt: { gte: thirtyDaysAgo } })),
-    prisma.user.count(users({ OR: [{ isOnline: true }, { lastSeen: { gte: today } }] })),
+    prisma.user.count(users({ lastSeen: { gte: today } })),
     prisma.user.count(users({ lastSeen: { gte: sevenDaysAgo } })),
     prisma.user.count(
       users({
         profileType: "PROFESSIONAL",
-        OR: [{ isOnline: true }, { lastSeen: { gte: today } }],
+        lastSeen: { gte: today },
       }),
     ),
     prisma.user.count(
