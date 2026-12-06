@@ -1,5 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { getBillingSettingsSync } from "../../lib/billingSettings";
+import { getBillingSettingsSync, trialEndMs, trialEndedByContacts } from "../../lib/billingSettings";
 import { z } from "zod";
 import { prisma } from "../../db";
 import { Prisma } from "@prisma/client";
@@ -51,7 +51,7 @@ const LIST_SELECT = {
   profileViews: true,
   completedServices: true,
   membershipExpiresAt: true,
-  shopTrialEndsAt: true,
+  shopTrialEndsAt: true, trialContactCapAt: true,
   createdAt: true,
 } as const;
 
@@ -352,7 +352,8 @@ export function registerUserTools(server: McpServer, ctx: McpContext) {
       const extras360 = await profile360(id);
       const now = new Date();
       const membershipActive = !!user.membershipExpiresAt && user.membershipExpiresAt > now;
-      const trialActive = !!user.shopTrialEndsAt && user.shopTrialEndsAt > now;
+      const trialEnd = trialEndMs(user);
+      const trialActive = trialEnd > now.getTime();
 
       return jsonResult({
         usuario: user,
@@ -361,7 +362,8 @@ export function registerUserTools(server: McpServer, ctx: McpContext) {
           activa: membershipActive,
           venceEl: user.membershipExpiresAt,
           enPrueba: trialActive,
-          pruebaTerminaEl: user.shopTrialEndsAt,
+          pruebaTerminaEl: trialEnd ? new Date(trialEnd) : null,
+          pruebaCortadaPorContactos: trialEndedByContacts(user) ? user.trialContactCapAt : null,
         },
         actividad: {
           mensajesEnviados: messagesSent,

@@ -122,7 +122,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
         const cached = getCachedUser(optionalUserId);
         const optUser = cached || await prisma.user.findUnique({
           where: { id: optionalUserId },
-          select: { id: true, email: true, role: true, profileType: true, membershipExpiresAt: true, shopTrialEndsAt: true, createdAt: true }
+          select: { id: true, email: true, role: true, profileType: true, membershipExpiresAt: true, shopTrialEndsAt: true, trialContactCapAt: true, createdAt: true }
         });
         if (optUser) {
           if (!cached) setCachedUser(optionalUserId, optUser as CachedUser["data"]);
@@ -146,7 +146,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
         role: true,
         profileType: true,
         membershipExpiresAt: true,
-        shopTrialEndsAt: true,
+        shopTrialEndsAt: true, trialContactCapAt: true,
         createdAt: true
       }
     });

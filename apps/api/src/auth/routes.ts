@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getBillingSettings, getBillingSettingsSync, requiresTrialChoice } from "../lib/billingSettings";
+import { getBillingSettings, getBillingSettingsSync, requiresTrialChoice, trialEndedByContacts } from "../lib/billingSettings";
 import argon2 from "argon2";
 import crypto from "crypto";
 import multer from "multer";
@@ -908,7 +908,7 @@ authRouter.get(
       displayName: true,
       role: true,
       membershipExpiresAt: true,
-      shopTrialEndsAt: true,
+      shopTrialEndsAt: true, trialContactCapAt: true,
       createdAt: true,
       username: true,
       profileType: true,
@@ -996,7 +996,7 @@ authRouter.get(
       ? user.membershipExpiresAt.getTime() > now.getTime()
       : false;
     const trialActive = user.shopTrialEndsAt
-      ? user.shopTrialEndsAt.getTime() > now.getTime()
+      ? user.shopTrialEndsAt.getTime() > now.getTime() && !trialEndedByContacts(user)
       : false;
     const subscriptionActive = requiresPayment
       ? membershipActive || trialActive

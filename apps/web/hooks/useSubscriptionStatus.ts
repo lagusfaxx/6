@@ -31,6 +31,8 @@ type SubscriptionStatus = {
   flowCardLast4?: string | null;
   /** Perfil nuevo que todavía no elige su prueba (con o sin tarjeta). */
   needsTrialChoice?: boolean;
+  /** Tope de contactos de la prueba gratis (null si no aplica). */
+  trialContacts?: { used: number; limit: number; endedAt: string | null } | null;
   /** Bono por activar el PAC (registrar la tarjeta). */
   cardTrial?: {
     /** Días de prueba con tarjeta, desde el registro (0 = sin bono). */

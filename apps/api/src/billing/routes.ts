@@ -23,8 +23,11 @@ import {
   trialChoiceData,
   pendingTrialChoice,
   getBillingSettingsSync,
+  trialActiveWhere,
+  trialEndedByContacts,
 } from "../lib/billingSettings";
 import { ensureFlowPlanForPrice } from "../lib/flowPlan";
+import { trialContactCount } from "../lib/trialContacts";
 import { getMarketSettings, publicTransferData, transferDataComplete } from "../market/settings";
 import {
   createFlowCustomer,
@@ -118,6 +121,7 @@ billingRouter.get("/billing/public", asyncHandler(async (_req, res) => {
     trialDays: s.trialDays,
     cardTrialDays: Math.max(s.cardTrialDays, s.trialDays),
     trialChoiceEnabled: s.trialChoiceEnabled,
+    trialContactLimit: s.trialContactLimit,
   });
 }));
 
@@ -129,7 +133,7 @@ billingRouter.post("/billing/payment/flow", requireAuth, asyncHandler(async (req
   const userId = req.session.userId!;
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, displayName: true, username: true, profileType: true, membershipExpiresAt: true, shopTrialEndsAt: true }
+    select: { id: true, email: true, displayName: true, username: true, profileType: true, membershipExpiresAt: true, shopTrialEndsAt: true, trialContactCapAt: true }
   });
   if (!user) return res.status(404).json({ error: "USER_NOT_FOUND" });
 
@@ -140,7 +144,10 @@ billingRouter.post("/billing/payment/flow", requireAuth, asyncHandler(async (req
   // Prevent duplicate payment if PAID membership is still active (more than 3 days remaining)
   // Allow payment if user is on free trial (even if membershipExpiresAt is set from legacy data)
   const now = new Date();
-  const trialActive = user.shopTrialEndsAt ? user.shopTrialEndsAt.getTime() > now.getTime() : false;
+  // Con el tope de contactos, la prueba puede terminar antes de su fecha.
+  const trialActive = user.shopTrialEndsAt
+    ? user.shopTrialEndsAt.getTime() > now.getTime() && !trialEndedByContacts(user)
+    : false;
   if (user.membershipExpiresAt && !trialActive) {
     const msRemaining = user.membershipExpiresAt.getTime() - now.getTime();
     const daysRemaining = msRemaining / (1000 * 60 * 60 * 24);
@@ -232,7 +239,7 @@ billingRouter.post("/billing/payment/transfer", requireAuth, asyncHandler(async 
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, profileType: true, membershipExpiresAt: true, shopTrialEndsAt: true }
+    select: { id: true, profileType: true, membershipExpiresAt: true, shopTrialEndsAt: true, trialContactCapAt: true }
   });
   if (!user) return res.status(404).json({ error: "USER_NOT_FOUND" });
 
@@ -243,7 +250,10 @@ billingRouter.post("/billing/payment/transfer", requireAuth, asyncHandler(async 
   // Prevent duplicate payment if PAID membership is still active (more than 3 days remaining)
   // Allow payment if user is on free trial
   const now = new Date();
-  const trialActive = user.shopTrialEndsAt ? user.shopTrialEndsAt.getTime() > now.getTime() : false;
+  // Con el tope de contactos, la prueba puede terminar antes de su fecha.
+  const trialActive = user.shopTrialEndsAt
+    ? user.shopTrialEndsAt.getTime() > now.getTime() && !trialEndedByContacts(user)
+    : false;
   if (user.membershipExpiresAt && !trialActive) {
     const msRemaining = user.membershipExpiresAt.getTime() - now.getTime();
     const daysRemaining = msRemaining / (1000 * 60 * 60 * 24);
@@ -308,7 +318,7 @@ billingRouter.get("/billing/access", requireAuth, asyncHandler(async (req, res) 
     where: { id: userId },
     select: {
       profileType: true, role: true, adminManaged: true, membershipExpiresAt: true, flowSubscriptionId: true,
-      needsTrialChoice: true, shopTrialEndsAt: true, createdAt: true,
+      needsTrialChoice: true, shopTrialEndsAt: true, trialContactCapAt: true, createdAt: true,
     },
   });
   if (!user) return res.status(404).json({ error: "USER_NOT_FOUND" });
@@ -354,6 +364,8 @@ billingRouter.get("/billing/access", requireAuth, asyncHandler(async (req, res) 
     greyUntil: greyUntil ? greyUntil.toISOString() : null,
     priceClp: billing.priceClp,
     expiredAt: paidBefore ? user.membershipExpiresAt?.toISOString() ?? null : null,
+    // Prueba terminada por el tope de contactos: cuántos clientes la contactaron.
+    trialContacts: blocked && !paidBefore && trialEndedByContacts(user, billing) ? billing.trialContactLimit : null,
     lockedViews,
   });
 }));
@@ -386,9 +398,8 @@ billingRouter.get("/billing/transfer-info", requireAuth, asyncHandler(async (_re
 
 // ── Admin: interruptor de cobro y tarifa ─────────────────────────────────────
 
-async function billingImpact(trialDays: number) {
+async function billingImpact() {
   const now = new Date();
-  const trialCutoff = new Date(now.getTime() - trialDays * 24 * 60 * 60 * 1000);
   const base = { profileType: { in: ["PROFESSIONAL", "ESTABLISHMENT", "SHOP"] as any }, isActive: true };
   const [total, paying, inTrial, pac] = await Promise.all([
     prisma.user.count({ where: base }),
@@ -400,7 +411,7 @@ async function billingImpact(trialDays: number) {
         // "sin membresía vigente" se escribe explícito.
         AND: [
           { OR: [{ membershipExpiresAt: null }, { membershipExpiresAt: { lte: now } }] },
-          { OR: [{ shopTrialEndsAt: { gt: now } }, { createdAt: { gt: trialCutoff } }] },
+          trialActiveWhere(now),
           ...(getBillingSettingsSync().trialChoiceEnabled ? [{ needsTrialChoice: false }] : []),
         ],
       },
@@ -424,6 +435,8 @@ function serializeSettings(s: Awaited<ReturnType<typeof getBillingSettings>>) {
     enforced: isBillingEnforced(s),
     flowPlanId: s.flowPlanPriceClp === s.priceClp ? s.flowPlanId : null,
     receiptWhatsapp: s.receiptWhatsapp,
+    trialContactLimit: s.trialContactLimit,
+    trialContactSince: s.trialContactSince?.toISOString() ?? null,
   };
 }
 
@@ -431,7 +444,7 @@ billingRouter.get("/admin/billing/settings", requireAdmin, asyncHandler(async (_
   const s = await getBillingSettings(true);
   return res.json({
     settings: serializeSettings(s),
-    impact: await billingImpact(s.trialDays),
+    impact: await billingImpact(),
     flowConfigured: Boolean(config.flowApiKey),
   });
 }));
@@ -471,6 +484,12 @@ billingRouter.put("/admin/billing/settings", requireAdmin, asyncHandler(async (r
     patch.cardTrialDays = n;
   }
 
+  if (body.trialContactLimit !== undefined) {
+    const n = Number(body.trialContactLimit);
+    if (!Number.isInteger(n) || n < 0 || n > 1000) return bad("El tope de contactos debe estar entre 0 (sin tope) y 1000.");
+    patch.trialContactLimit = n;
+  }
+
   const before = await getBillingSettings(true);
   const s = await updateBillingSettings(patch);
   console.log("[billing] configuración de cobro actualizada", {
@@ -492,7 +511,7 @@ billingRouter.put("/admin/billing/settings", requireAdmin, asyncHandler(async (r
   }
 
   const fresh = await getBillingSettings(true);
-  return res.json({ settings: serializeSettings(fresh), impact: await billingImpact(fresh.trialDays), flowPlan });
+  return res.json({ settings: serializeSettings(fresh), impact: await billingImpact(), flowPlan });
 }));
 
 // ── Admin: list pending transfers ──────────────────────────────────────────────
@@ -723,7 +742,7 @@ billingRouter.post("/billing/subscription/start", requireAuth, asyncHandler(asyn
     where: { id: userId },
     select: {
       id: true, profileType: true, flowCustomerId: true, flowSubscriptionId: true,
-      membershipExpiresAt: true, shopTrialEndsAt: true, createdAt: true,
+      membershipExpiresAt: true, shopTrialEndsAt: true, trialContactCapAt: true, createdAt: true,
       needsTrialChoice: true, trialStartedAt: true,
     }
   });
@@ -909,7 +928,7 @@ billingRouter.get("/billing/subscription/status", requireAuth, asyncHandler(asyn
       id: true,
       profileType: true,
       membershipExpiresAt: true,
-      shopTrialEndsAt: true,
+      shopTrialEndsAt: true, trialContactCapAt: true,
       flowCustomerId: true,
       flowSubscriptionId: true,
       createdAt: true,
@@ -958,7 +977,10 @@ billingRouter.get("/billing/subscription/status", requireAuth, asyncHandler(asyn
 
   const now = new Date();
   const membershipActive = user.membershipExpiresAt ? user.membershipExpiresAt.getTime() > now.getTime() : false;
-  const trialActive = user.shopTrialEndsAt ? user.shopTrialEndsAt.getTime() > now.getTime() : false;
+  // Con el tope de contactos, la prueba puede terminar antes de su fecha.
+  const trialActive = user.shopTrialEndsAt
+    ? user.shopTrialEndsAt.getTime() > now.getTime() && !trialEndedByContacts(user)
+    : false;
 
   // Legacy fix: users registered before the trial fix have membershipExpiresAt set
   // but no shopTrialEndsAt. Detect them by checking if they ever had a PAID payment.
@@ -1068,6 +1090,17 @@ billingRouter.get("/billing/subscription/status", requireAuth, asyncHandler(asyn
     flowCardType,
     flowCardLast4,
     needsTrialChoice: pendingTrialChoice(user, billing),
+    // Tope de contactos de la prueba (null si no aplica: sin tope, pagada o con tarjeta).
+    trialContacts:
+      billing.trialContactLimit > 0 && !effectiveMembershipActive && !user.flowSubscriptionId
+        ? {
+            used: trialEndedByContacts(user, billing)
+              ? billing.trialContactLimit
+              : Math.min(await trialContactCount(user), billing.trialContactLimit),
+            limit: billing.trialContactLimit,
+            endedAt: trialEndedByContacts(user, billing) ? user.trialContactCapAt!.toISOString() : null,
+          }
+        : null,
     // Bono por activar el PAC: días extra de prueba que gana hoy si registra
     // la tarjeta (0 si ya no le suma nada) y hasta cuándo quedaría.
     cardTrial: (() => {

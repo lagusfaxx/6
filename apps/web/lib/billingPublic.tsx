@@ -14,6 +14,8 @@ export type BillingPublic = {
   trialDays: number;
   cardTrialDays: number;
   trialChoiceEnabled: boolean;
+  /** La prueba termina al llegar a este número de clientes (0 = sin tope). */
+  trialContactLimit?: number;
 };
 
 let cache: BillingPublic | null = null;
@@ -65,4 +67,12 @@ export function TrialText({ prefix = "", suffix = " gratis" }: { prefix?: string
       {suffix}
     </>
   );
+}
+
+/** " Hasta tus primeros 10 clientes." cuando la prueba tiene tope de contactos. */
+export function TrialCapNote({ prefix = " " }: { prefix?: string }) {
+  const b = useBillingPublic();
+  const n = b?.enabled ? b.trialContactLimit ?? 0 : 0;
+  if (n <= 0) return null;
+  return <>{prefix}La prueba dura hasta tus primeros {n} clientes.</>;
 }
