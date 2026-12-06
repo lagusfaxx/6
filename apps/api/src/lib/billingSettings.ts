@@ -33,6 +33,13 @@ export type BillingSettings = {
   /** WhatsApp de UZEED (sólo dígitos, con código de país) donde se envían
    *  los comprobantes de transferencia. Vacío = sin transferencia. */
   receiptWhatsapp: string;
+  /** Tope de contactos de la prueba gratis sin tarjeta: al llegar a este
+   *  número de clientes distintos, la prueba termina aunque le queden días.
+   *  0 = sin tope (la prueba es sólo por días). */
+  trialContactLimit: number;
+  /** Desde cuándo se cuentan los contactos (se fija al encender el tope): a
+   *  quien ya estaba en prueba se le cuentan sólo los que llegan después. */
+  trialContactSince: Date | null;
 };
 
 export const PAID_PROFILE_TYPES = ["PROFESSIONAL", "ESTABLISHMENT", "SHOP"] as const;
@@ -48,6 +55,8 @@ const KEYS = {
   flowPlanId: "billing_flow_plan_id",
   flowPlanPriceClp: "billing_flow_plan_price_clp",
   receiptWhatsapp: "billing_receipt_whatsapp",
+  trialContactLimit: "billing_trial_contact_limit",
+  trialContactSince: "billing_trial_contact_since",
 } as const;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -65,6 +74,8 @@ function defaults(): BillingSettings {
     flowPlanId: config.flowPlanId,
     flowPlanPriceClp: null,
     receiptWhatsapp: "",
+    trialContactLimit: 0,
+    trialContactSince: null,
   };
 }
 
@@ -91,6 +102,8 @@ async function readFromDb(): Promise<BillingSettings> {
   const d = defaults();
   const enabledAtRaw = get(KEYS.enabledAt);
   const enabledAt = enabledAtRaw ? new Date(enabledAtRaw) : null;
+  const contactSinceRaw = get(KEYS.trialContactSince);
+  const contactSince = contactSinceRaw ? new Date(contactSinceRaw) : null;
   return {
     enabled: get(KEYS.enabled) === "true",
     enabledAt: enabledAt && !Number.isNaN(enabledAt.getTime()) ? enabledAt : null,
@@ -102,6 +115,8 @@ async function readFromDb(): Promise<BillingSettings> {
     flowPlanId: get(KEYS.flowPlanId) || d.flowPlanId,
     flowPlanPriceClp: get(KEYS.flowPlanPriceClp) ? toInt(get(KEYS.flowPlanPriceClp), 0) : null,
     receiptWhatsapp: (get(KEYS.receiptWhatsapp) || "").replace(/\D/g, ""),
+    trialContactLimit: toInt(get(KEYS.trialContactLimit), d.trialContactLimit),
+    trialContactSince: contactSince && !Number.isNaN(contactSince.getTime()) ? contactSince : null,
   };
 }
 
@@ -139,7 +154,7 @@ export function getBillingSettingsSync(): BillingSettings {
 export type BillingSettingsPatch = Partial<
   Pick<
     BillingSettings,
-    "enabled" | "priceClp" | "graceDays" | "trialDays" | "cardTrialDays" | "trialChoiceEnabled" | "flowPlanId" | "flowPlanPriceClp" | "receiptWhatsapp"
+    "enabled" | "priceClp" | "graceDays" | "trialDays" | "cardTrialDays" | "trialChoiceEnabled" | "flowPlanId" | "flowPlanPriceClp" | "receiptWhatsapp" | "trialContactLimit"
   >
 >;
 
@@ -168,6 +183,15 @@ export async function updateBillingSettings(patch: BillingSettingsPatch): Promis
   }
   if (patch.receiptWhatsapp !== undefined) {
     writes.push({ key: KEYS.receiptWhatsapp, value: patch.receiptWhatsapp.replace(/\D/g, "") });
+  }
+  if (patch.trialContactLimit !== undefined) {
+    const n = Math.max(0, Math.round(patch.trialContactLimit));
+    writes.push({ key: KEYS.trialContactLimit, value: String(n) });
+    // Al encenderlo (de 0 a algo) se fija desde cuándo se cuenta: nadie que
+    // ya esté en prueba pierde su perfil por contactos que llegaron antes.
+    if (n > 0 && current.trialContactLimit === 0) {
+      writes.push({ key: KEYS.trialContactSince, value: new Date().toISOString() });
+    }
   }
   if (patch.flowPlanId !== undefined) writes.push({ key: KEYS.flowPlanId, value: patch.flowPlanId });
   if (patch.flowPlanPriceClp !== undefined && patch.flowPlanPriceClp !== null) {
@@ -201,6 +225,56 @@ export function isBillingEnforced(s: BillingSettings = getBillingSettingsSync(),
   return !grace || grace.getTime() <= now.getTime();
 }
 
+/* ── Prueba gratis ──
+ * La prueba vale hasta lo más tarde entre `shopTrialEndsAt` y el registro +
+ * `trialDays`. Con el tope de contactos encendido, además termina el día que
+ * llega a `trialContactLimit` clientes distintos (`trialContactCapAt`, lo marca
+ * el worker). Toda la app debe pasar por estas tres funciones para que el
+ * perfil se oculte, se bloquee y se avise con el mismo criterio. */
+
+function contactCapOn(s: BillingSettings): boolean {
+  return s.trialContactLimit > 0;
+}
+
+/** Prisma: prueba vigente (sin mirar membresía). */
+export function trialActiveWhere(now = new Date(), s: BillingSettings = getBillingSettingsSync()): Prisma.UserWhereInput {
+  const byDate: Prisma.UserWhereInput = {
+    OR: [
+      { shopTrialEndsAt: { gt: now } },
+      { createdAt: { gt: new Date(now.getTime() - s.trialDays * DAY_MS) } },
+    ],
+  };
+  return contactCapOn(s) ? { AND: [{ trialContactCapAt: null }, byDate] } : byDate;
+}
+
+/** Prisma: prueba terminada (por fecha o por tope de contactos). */
+export function trialOverWhere(now = new Date(), s: BillingSettings = getBillingSettingsSync()): Prisma.UserWhereInput {
+  const byDate: Prisma.UserWhereInput = {
+    AND: [
+      { OR: [{ shopTrialEndsAt: null }, { shopTrialEndsAt: { lte: now } }] },
+      { createdAt: { lte: new Date(now.getTime() - s.trialDays * DAY_MS) } },
+    ],
+  };
+  return contactCapOn(s) ? { OR: [{ trialContactCapAt: { not: null } }, byDate] } : byDate;
+}
+
+type TrialUser = { shopTrialEndsAt: Date | null; createdAt?: Date | null; trialContactCapAt?: Date | null };
+
+/** Fin de la prueba de un perfil (epoch ms; 0 si no tiene). */
+export function trialEndMs(user: TrialUser, s: BillingSettings = getBillingSettingsSync()): number {
+  const byDate = Math.max(
+    user.shopTrialEndsAt?.getTime() ?? 0,
+    user.createdAt ? user.createdAt.getTime() + s.trialDays * DAY_MS : 0,
+  );
+  if (contactCapOn(s) && user.trialContactCapAt) return Math.min(byDate, user.trialContactCapAt.getTime());
+  return byDate;
+}
+
+/** ¿La prueba terminó por el tope de contactos? */
+export function trialEndedByContacts(user: { trialContactCapAt?: Date | null }, s: BillingSettings = getBillingSettingsSync()): boolean {
+  return contactCapOn(s) && Boolean(user.trialContactCapAt);
+}
+
 /**
  * Filtro Prisma de "perfil con plan vigente" para listados públicos.
  * Devuelve `{}` cuando no se exige plan (cobro apagado o en gracia).
@@ -216,10 +290,7 @@ export function planActiveWhere(now = new Date()): Prisma.UserWhereInput {
       // con el sistema 14/30 encendido; apagado, cuenta la prueba de siempre).
       {
         ...(s.trialChoiceEnabled ? { needsTrialChoice: false } : {}),
-        OR: [
-          { shopTrialEndsAt: { gt: now } },
-          { createdAt: { gt: new Date(now.getTime() - s.trialDays * DAY_MS) } },
-        ],
+        AND: [trialActiveWhere(now, s)],
       },
     ],
   };
@@ -243,12 +314,7 @@ export function planInactiveWhere(now = new Date()): Prisma.UserWhereInput | nul
   // Escrito a mano y no como NOT(planActiveWhere): en SQL, NOT (fecha > hoy)
   // con la fecha en NULL da NULL y la fila se descarta, así que quedaban
   // fuera justo las que nunca pagaron (membershipExpiresAt vacío).
-  const trialOver: Prisma.UserWhereInput = {
-    AND: [
-      { OR: [{ shopTrialEndsAt: null }, { shopTrialEndsAt: { lte: now } }] },
-      { createdAt: { lte: new Date(now.getTime() - s.trialDays * DAY_MS) } },
-    ],
-  };
+  const trialOver = trialOverWhere(now, s);
   return {
     AND: [
       { profileType: { in: [...PAID_PROFILE_TYPES] } },
@@ -294,6 +360,7 @@ export function expiredGreyWhere(now = new Date()): Prisma.UserWhereInput | null
           { membershipExpiresAt: { gt: cutoff } },
           { shopTrialEndsAt: { gt: cutoff } },
           { createdAt: { gt: new Date(cutoff.getTime() - s.trialDays * DAY_MS) } },
+          ...(contactCapOn(s) ? [{ trialContactCapAt: { gt: cutoff } }] : []),
         ],
       },
     ],
@@ -312,13 +379,12 @@ export async function userInExpiredGrey(userId: string): Promise<boolean> {
  * prueba o gracia, nunca antes de `EXPIRED_GREY_SINCE`) más `EXPIRED_GREY_DAYS`.
  */
 export function expiredGreyUntil(
-  user: { membershipExpiresAt: Date | null; shopTrialEndsAt: Date | null; createdAt: Date },
+  user: { membershipExpiresAt: Date | null; shopTrialEndsAt: Date | null; createdAt: Date; trialContactCapAt?: Date | null },
   s: BillingSettings = getBillingSettingsSync()
 ): Date {
   const end = Math.max(
     user.membershipExpiresAt?.getTime() ?? 0,
-    user.shopTrialEndsAt?.getTime() ?? 0,
-    user.createdAt.getTime() + s.trialDays * DAY_MS,
+    trialEndMs(user, s),
     graceEndsAt(s)?.getTime() ?? 0,
     EXPIRED_GREY_SINCE.getTime()
   );
@@ -362,7 +428,13 @@ export function membershipRenewalBase(current: Date | null | undefined, now = ne
 
 /** Días que le quedan a un perfil de acceso gratis/pagado (0 si ninguno). */
 export function remainingAccessDays(
-  user: { membershipExpiresAt: Date | null; shopTrialEndsAt: Date | null; createdAt?: Date | null; needsTrialChoice?: boolean },
+  user: {
+    membershipExpiresAt: Date | null;
+    shopTrialEndsAt: Date | null;
+    createdAt?: Date | null;
+    needsTrialChoice?: boolean;
+    trialContactCapAt?: Date | null;
+  },
   now = new Date()
 ): number {
   const s = getBillingSettingsSync();
@@ -371,8 +443,7 @@ export function remainingAccessDays(
     ? [user.membershipExpiresAt?.getTime() ?? 0]
     : [
         user.membershipExpiresAt?.getTime() ?? 0,
-        user.shopTrialEndsAt?.getTime() ?? 0,
-        user.createdAt ? user.createdAt.getTime() + s.trialDays * DAY_MS : 0,
+        trialEndMs(user, s),
         graceEndsAt(s)?.getTime() ?? 0,
       ];
   const end = Math.max(...candidates);
@@ -438,6 +509,7 @@ export function pacTrialDays(
     createdAt?: Date | null;
     trialStartedAt?: Date | null;
     needsTrialChoice?: boolean;
+    trialContactCapAt?: Date | null;
   },
   now = new Date()
 ): { trialDays: number; bonusDays: number; bonusEndsAt: Date | null } {

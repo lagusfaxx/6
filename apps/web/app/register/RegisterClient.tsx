@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { TrialText } from "../../lib/billingPublic";
+import { TrialText, TrialCapNote } from "../../lib/billingPublic";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { shrinkImage } from "../../lib/shrinkImage";
 import { useSearchParams } from "next/navigation";
@@ -551,7 +551,7 @@ export default function RegisterClient() {
                         <span className="text-sm font-bold text-white"><TrialText /></span>
                       </div>
                       <p className="mt-0.5 text-xs text-white/65 leading-relaxed">
-                        Sin tarjeta de crédito. Empieza a recibir clientes hoy.
+                        Sin tarjeta de crédito. Empieza a recibir clientes hoy.<TrialCapNote />
                       </p>
                     </div>
                   </div>

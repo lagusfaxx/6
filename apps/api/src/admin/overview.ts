@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getBillingSettings, graceEndsAt, isBillingEnforced } from "../lib/billingSettings";
+import { getBillingSettings, graceEndsAt, isBillingEnforced, trialEndMs, trialOverWhere } from "../lib/billingSettings";
 import { prisma } from "../db";
 import { requireAdmin } from "../auth/middleware";
 import { asyncHandler } from "../lib/asyncHandler";
@@ -330,7 +330,6 @@ adminOverviewRouter.get(
     const q = String(req.query.q || "").trim();
     const limit = Math.min(Math.max(Number(req.query.limit) || 200, 1), 500);
     const MS_PER_DAY = 24 * 60 * 60 * 1000;
-    const trialMs = billing.trialDays * MS_PER_DAY;
 
     /* Misma regla que decide quién se oculta con el cobro encendido
        (isBusinessPlanActive / planActiveWhere): la prueba dura "Días de prueba"
@@ -341,9 +340,8 @@ adminOverviewRouter.get(
     const baseWhere = {
       profileType: { in: ["PROFESSIONAL", "ESTABLISHMENT", "SHOP"] as any },
       isActive: true,
-      createdAt: { lte: new Date(now.getTime() - trialMs) },
       AND: [
-        { OR: [{ shopTrialEndsAt: null }, { shopTrialEndsAt: { lte: now } }] },
+        trialOverWhere(now, billing),
         { OR: [{ membershipExpiresAt: null }, { membershipExpiresAt: { lte: now } }] },
       ],
     } as any;
@@ -357,8 +355,8 @@ adminOverviewRouter.get(
       });
     }
 
-    const trialEnd = (p: { shopTrialEndsAt: Date | null; createdAt: Date }) =>
-      new Date(Math.max(p.shopTrialEndsAt?.getTime() ?? 0, p.createdAt.getTime() + trialMs));
+    const trialEnd = (p: { shopTrialEndsAt: Date | null; createdAt: Date; trialContactCapAt: Date | null }) =>
+      new Date(trialEndMs(p, billing));
 
     const [total, allProfiles] = await Promise.all([
       prisma.user.count({ where: baseWhere }),
@@ -376,7 +374,7 @@ adminOverviewRouter.get(
           profileType: true,
           avatarUrl: true,
           isActive: true,
-          shopTrialEndsAt: true,
+          shopTrialEndsAt: true, trialContactCapAt: true,
           membershipExpiresAt: true,
           lastSeen: true,
           profileViews: true,

@@ -6,7 +6,8 @@ import { syncStaleCafes } from "./cafes/service";
 import { prisma } from "./db";
 import { sendBillingNoticeEmail, sendExpiryEmail, smtpEnabled } from "./worker/email";
 import { tickPlanOffNotices } from "./worker/planOffNotices";
-import { PAID_PROFILE_TYPES, getBillingSettings, graceEndsAt, hasPacCharge } from "./lib/billingSettings";
+import { PAID_PROFILE_TYPES, getBillingSettings, graceEndsAt, hasPacCharge, trialEndMs, trialOverWhere } from "./lib/billingSettings";
+import { tickTrialContacts } from "./worker/trialContacts";
 import { getFlowSubscription } from "./khipu/client";
 import { config } from "./config";
 import {
@@ -493,8 +494,7 @@ async function tickBillingNotices() {
       // descarta justo a quienes nunca pagaron.
       AND: [
         { OR: [{ membershipExpiresAt: null }, { membershipExpiresAt: { lte: now } }] },
-        { OR: [{ shopTrialEndsAt: null }, { shopTrialEndsAt: { lte: now } }] },
-        { createdAt: { lte: new Date(now.getTime() - s.trialDays * 24 * 60 * 60 * 1000) } },
+        trialOverWhere(now, s),
       ],
     },
     select: { id: true, email: true },
@@ -547,6 +547,8 @@ export async function tickTrialEnding() {
       // Quien no eligió su prueba recibe otros avisos (worker/planOffNotices).
       ...(s.trialChoiceEnabled ? { needsTrialChoice: false } : {}),
       OR: [{ membershipExpiresAt: null }, { membershipExpiresAt: { lte: now } }],
+      // Si la prueba ya terminó por contactos, el aviso es el de planOffNotices.
+      ...(s.trialContactLimit > 0 ? { trialContactCapAt: null } : {}),
       AND: [
         {
           OR: [
@@ -556,7 +558,7 @@ export async function tickTrialEnding() {
         },
       ],
     },
-    select: { id: true, email: true, shopTrialEndsAt: true, createdAt: true, trialStartedAt: true, flowSubscriptionId: true },
+    select: { id: true, email: true, shopTrialEndsAt: true, trialContactCapAt: true, createdAt: true, trialStartedAt: true, flowSubscriptionId: true },
     take: 1000,
   });
 
@@ -564,7 +566,7 @@ export async function tickTrialEnding() {
   const appUrl = config.appUrl.replace(/\/$/, "");
   for (const u of candidates) {
     const end = new Date(
-      Math.max(u.shopTrialEndsAt?.getTime() ?? 0, u.createdAt.getTime() + trialMs, grace?.getTime() ?? 0),
+      Math.max(trialEndMs(u, s), grace?.getTime() ?? 0),
     );
     const left = end.getTime() - now.getTime();
     if (left <= 0 || left > 3 * DAY) continue;
@@ -822,6 +824,7 @@ async function tick() {
       { name: "membershipExpiry", fn: tickMembershipExpiry },
       { name: "staleFlowDeposits", fn: tickStaleFlowDeposits },
       { name: "billingNotices", fn: tickBillingNotices },
+      { name: "trialContacts", fn: tickTrialContacts },
       { name: "trialEnding", fn: tickTrialEnding },
       { name: "planOffNotices", fn: tickPlanOffNotices },
       { name: "noPhotoReminder", fn: tickNoPhotoReminder },

@@ -1,12 +1,13 @@
 import { addDays } from "@uzeed/shared";
 import { config } from "../config";
-import { getBillingSettingsSync, isBillingEnforced } from "./billingSettings";
+import { getBillingSettingsSync, isBillingEnforced, trialEndMs } from "./billingSettings";
 
 type PlanUser = {
   profileType: string;
   membershipExpiresAt: Date | null;
   shopTrialEndsAt: Date | null;
   createdAt?: Date;
+  trialContactCapAt?: Date | null;
 };
 
 /**
@@ -31,18 +32,10 @@ export function isBusinessPlanActive(user: PlanUser): boolean {
     return true;
   }
 
-  // Active free trial
-  if (user.shopTrialEndsAt && user.shopTrialEndsAt.getTime() > now) {
+  // Prueba gratis: por fecha (shopTrialEndsAt o registro + trialDays) y,
+  // con el tope encendido, hasta llegar al tope de contactos.
+  if (trialEndMs(user, settings) > now) {
     return true;
-  }
-
-  // Grace period: all profiles get FREE_TRIAL_DAYS from their creation date,
-  // regardless of whether shopTrialEndsAt or membershipExpiresAt are set.
-  if (user.createdAt) {
-    const gracePeriodMs = settings.trialDays * 24 * 60 * 60 * 1000;
-    if (user.createdAt.getTime() + gracePeriodMs > now) {
-      return true;
-    }
   }
 
   return false;

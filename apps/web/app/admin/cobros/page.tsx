@@ -21,6 +21,8 @@ type Settings = {
   enforced: boolean;
   flowPlanId: string | null;
   receiptWhatsapp: string;
+  trialContactLimit: number;
+  trialContactSince: string | null;
 };
 
 type Impact = { total: number; paying: number; inTrial: number; withoutPlan: number; pac: number };
@@ -46,7 +48,13 @@ export default function AdminCobrosPage() {
   const [data, setData] = useState<Resp | null>(null);
   const [flowConfigured, setFlowConfigured] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [form, setForm] = useState({ graceDays: "", trialDays: "", cardTrialDays: "", receiptWhatsapp: "" });
+  const [form, setForm] = useState({
+    graceDays: "",
+    trialDays: "",
+    cardTrialDays: "",
+    receiptWhatsapp: "",
+    trialContactLimit: "",
+  });
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirming, setConfirming] = useState<null | "on" | "off">(null);
@@ -59,6 +67,7 @@ export default function AdminCobrosPage() {
       trialDays: String(r.settings.trialDays),
       cardTrialDays: String(r.settings.cardTrialDays ?? 0),
       receiptWhatsapp: r.settings.receiptWhatsapp || "",
+      trialContactLimit: String(r.settings.trialContactLimit ?? 0),
     });
   };
 
@@ -98,6 +107,8 @@ export default function AdminCobrosPage() {
     const cardTrial = Number(form.cardTrialDays);
     if (cardTrial !== data.settings.cardTrialDays) patch.cardTrialDays = cardTrial;
     if (form.receiptWhatsapp !== (data.settings.receiptWhatsapp || "")) patch.receiptWhatsapp = form.receiptWhatsapp;
+    const contactLimit = Number(form.trialContactLimit);
+    if (contactLimit !== (data.settings.trialContactLimit ?? 0)) patch.trialContactLimit = contactLimit;
     if (!Object.keys(patch).length) {
       setNotice({ ok: true, text: "No hay cambios que guardar." });
       return;
@@ -124,7 +135,8 @@ export default function AdminCobrosPage() {
     (Number(form.graceDays) !== s.graceDays ||
       Number(form.trialDays) !== s.trialDays ||
       Number(form.cardTrialDays) !== s.cardTrialDays ||
-      form.receiptWhatsapp !== (s.receiptWhatsapp || ""));
+      form.receiptWhatsapp !== (s.receiptWhatsapp || "") ||
+      Number(form.trialContactLimit) !== (s.trialContactLimit ?? 0));
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 text-white">
@@ -351,6 +363,12 @@ export default function AdminCobrosPage() {
                 onChange={(v) => setForm((f) => ({ ...f, trialDays: v }))}
               />
               <Field
+                label="Contactos gratis en la prueba"
+                hint="La prueba sin tarjeta termina al llegar a este número de clientes distintos (los que abren su WhatsApp), aunque le queden días. 0 = sin tope. A quien ya está en prueba se le cuentan sólo los que lleguen desde que lo enciendes."
+                value={form.trialContactLimit}
+                onChange={(v) => setForm((f) => ({ ...f, trialContactLimit: v }))}
+              />
+              <Field
                 label="Días de prueba con tarjeta (PAC)"
                 hint="Desde el registro, para quien registra su tarjeta en Flow. El primer cobro llega al terminar. Si no supera los días de prueba, no hay bono."
                 value={form.cardTrialDays}
@@ -364,6 +382,14 @@ export default function AdminCobrosPage() {
                 onChange={(v) => setForm((f) => ({ ...f, receiptWhatsapp: v }))}
               />
             </div>
+            {s.trialContactLimit > 0 && (
+              <p className="mt-3 text-xs text-white/55">
+                Tope de contactos encendido: la prueba termina con {s.trialContactLimit} clientes o al cumplir los días, lo
+                que pase primero.
+                {s.trialContactSince ? ` Se cuentan desde el ${fecha(s.trialContactSince)}.` : ""} No aplica a quien registró
+                su tarjeta.
+              </p>
+            )}
             <p className="mt-3 text-xs text-white/40">
               Cambiar precios afecta a los pagos nuevos. Quien ya tiene pago automático en Flow sigue con el precio con el
               que se suscribió.
