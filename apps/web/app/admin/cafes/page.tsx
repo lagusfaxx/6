@@ -163,7 +163,7 @@ export default function AdminCafesPage() {
         body: JSON.stringify({ placeId: r.placeId, comuna }),
       });
       setResults((list) => list?.map((x) => (x.placeId === r.placeId ? { ...x, imported: out.cafe } : x)) ?? null);
-      notify(true, `${r.name} importado y publicado.`);
+      notify(true, `${r.name} importado.`);
       await load();
     } catch (err) {
       notify(false, friendlyErrorMessage(err));
@@ -191,7 +191,7 @@ export default function AdminCafesPage() {
     try {
       const r = await apiFetch<{ cafe: AdminCafe }>(`/admin/cafes/${c.id}/sync`, { method: "POST" });
       replace(r.cafe);
-      notify(true, "Datos de Google actualizados.");
+      notify(true, "Actualizado.");
     } catch (err) {
       notify(false, friendlyErrorMessage(err));
     } finally {
@@ -262,13 +262,12 @@ export default function AdminCafesPage() {
         <div className="mt-5 flex gap-3 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-amber-100">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
-            Falta la clave de Google. Agrega <code className="rounded bg-black/30 px-1">GOOGLE_PLACES_API_KEY</code> en las variables de la API en Coolify
-            (Places API (New) activada en Google Cloud) y reinicia la API. Mientras tanto puedes agregar cafés a mano.
+            Falta <code className="rounded bg-black/30 px-1">GOOGLE_PLACES_API_KEY</code> en la API.
           </div>
         </div>
       )}
 
-      {showNew && <NewCafe onDone={async () => { setShowNew(false); await load(); notify(true, "Café creado (sin publicar)."); }} onError={(t) => notify(false, t)} />}
+      {showNew && <NewCafe onDone={async () => { setShowNew(false); await load(); notify(true, "Creado (oculto)."); }} onError={(t) => notify(false, t)} />}
 
       {/* Buscar en Google */}
       <section className="mt-6 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
@@ -334,7 +333,7 @@ export default function AdminCafesPage() {
         {!loaded ? (
           <p className="mt-4 text-sm text-white/50">Cargando…</p>
         ) : shown.length === 0 ? (
-          <p className="mt-4 text-sm text-white/50">Aún no hay cafés. Búscalos en Google arriba.</p>
+          <p className="mt-4 text-sm text-white/50">Sin cafés.</p>
         ) : (
           <ul className="mt-4 space-y-3">
             {shown.map((c) => (
@@ -489,7 +488,7 @@ function EditCafe({ cafe, busy, onCancel, onSave }: { cafe: AdminCafe; busy: boo
       <label className="text-[12px] text-white/50">Latitud<input className={input} value={f.latitude} onChange={set("latitude")} /></label>
       <label className="text-[12px] text-white/50">Longitud<input className={input} value={f.longitude} onChange={set("longitude")} /></label>
       <label className="text-[12px] text-white/50 sm:col-span-2">
-        Descripción (texto propio: ayuda al SEO; deja una línea en blanco entre párrafos)
+        Descripción
         <textarea className={`${input} min-h-[110px]`} value={f.description} onChange={set("description")} />
       </label>
       <div className="flex gap-2 sm:col-span-2">
@@ -508,7 +507,7 @@ function NewCafe({ onDone, onError }: { onDone: () => void; onError: (t: string)
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (
     <section className="mt-5 grid gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 sm:grid-cols-2">
-      <h2 className="text-[15px] font-semibold sm:col-span-2">Nuevo café (sin Google)</h2>
+      <h2 className="text-[15px] font-semibold sm:col-span-2">Nuevo café</h2>
       <input className={input} placeholder="Nombre" value={f.name} onChange={set("name")} />
       <ComunaSelect value={f.comuna} onChange={(v) => setF((x) => ({ ...x, comuna: v }))} />
       <input className={`${input} sm:col-span-2`} placeholder="Dirección" value={f.address} onChange={set("address")} />

@@ -34,7 +34,7 @@ export default function CafeReviewForm({ slug, path }: { slug: string; path: str
   if (!me?.user) {
     return (
       <p className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-4 py-3 text-sm text-white/55">
-        <Link href={`/login?next=${encodeURIComponent(path)}`} className="font-medium text-amber-200 hover:text-amber-100">Inicia sesión</Link> para dejar tu opinión.
+        <Link href={`/login?next=${encodeURIComponent(path)}`} className="font-medium text-amber-200 hover:text-amber-100">Inicia sesión</Link> para opinar.
       </p>
     );
   }
@@ -56,7 +56,7 @@ export default function CafeReviewForm({ slug, path }: { slug: string; path: str
 
   return (
     <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
-      <p className="text-sm font-medium text-white/85">{had ? "Tu opinión" : "¿Fuiste? Deja tu opinión"}</p>
+      <p className="text-sm font-medium text-white/85">Tu opinión</p>
       <div className="mt-2 flex gap-1" onMouseLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -76,16 +76,16 @@ export default function CafeReviewForm({ slug, path }: { slug: string; path: str
         onChange={(e) => { setComment(e.target.value); setDone(false); }}
         maxLength={600}
         rows={3}
-        placeholder="Atención, café, ambiente… (opcional)"
+        placeholder="Opcional"
         className="mt-3 w-full resize-none rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:border-amber-400/40 focus:outline-none"
       />
       {error && <p className="mt-2 text-[13px] text-rose-300">{error}</p>}
       <div className="mt-3 flex items-center gap-3">
         <button type="button" disabled={busy} onClick={submit} className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-          {had ? "Actualizar" : "Publicar opinión"}
+          {had ? "Actualizar" : "Publicar"}
         </button>
-        {done && <span className="text-[13px] text-emerald-300">¡Gracias! Se verá en unos minutos.</span>}
+        {done && <span className="text-[13px] text-emerald-300">Listo</span>}
       </div>
     </div>
   );

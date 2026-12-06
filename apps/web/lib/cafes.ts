@@ -177,22 +177,16 @@ export function hoursToSchema(lines: string[] | null): string[] {
 export function cafeFaq(place: string, count: number) {
   return [
     {
-      q: `¿Qué es un café con piernas?`,
-      a: `Es una cafetería chilena atendida por garzonas, nacida en el centro de Santiago en los años 70. Se sirve café, espresso y bebidas en barra; algunos son de vitrinas abiertas y otros de vidrios oscuros. Es un local de consumo de café: no es un servicio sexual.`,
+      q: "¿Qué es un café con piernas?",
+      a: "Una cafetería de barra atendida por garzonas. Nació en el centro de Santiago en los años 70.",
     },
     {
       q: `¿Dónde hay cafés con piernas en ${place}?`,
-      a: count
-        ? `En UZEED hay ${count} ${count === 1 ? "café con piernas" : "cafés con piernas"} en ${place}, cada uno con dirección, mapa, horario, fotos y calificación. Abre la ficha para ver cómo llegar.`
-        : `Aún no hay cafés con piernas publicados en ${place}. Revisa los más cercanos o el listado completo de UZEED.`,
+      a: count ? `Tenemos ${count} en ${place}, con dirección y mapa en cada ficha.` : `Todavía no tenemos locales en ${place}.`,
     },
     {
-      q: `¿Qué horario tienen los cafés con piernas?`,
-      a: `La mayoría abre de lunes a viernes desde la mañana hasta la tarde, y algunos atienden el sábado. Cada ficha muestra el horario actualizado del local.`,
-    },
-    {
-      q: `¿De dónde salen las calificaciones?`,
-      a: `Cada ficha muestra la calificación pública del local en Google, con sus reseñas y autores, y por separado las opiniones de usuarios de UZEED. Puedes dejar la tuya con tu cuenta.`,
+      q: "¿A qué hora abren?",
+      a: "Casi todos de lunes a viernes en horario de oficina, y algunos el sábado. El horario de cada uno está en su ficha.",
     },
   ];
 }

@@ -58,7 +58,7 @@ export default function CafeDetailView({ data, nearby }: { data: CafeDetailRespo
         <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{cafe.name}</h1>
         <p className="mt-1.5 flex items-start gap-1.5 text-sm text-white/55">
           <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Café con piernas en {place} · {cafe.address}</span>
+          <span>{cafe.address}</span>
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
@@ -67,7 +67,7 @@ export default function CafeDetailView({ data, nearby }: { data: CafeDetailRespo
               <span className="font-semibold">{formatRating(cafe.googleRating)}</span>
               <Stars value={cafe.googleRating} />
               <span className="text-white/50">
-                {cafe.googleRatingCount?.toLocaleString("es-CL")} reseñas en Google
+                ({cafe.googleRatingCount?.toLocaleString("es-CL")}) en Google
               </span>
             </span>
           )}
@@ -75,7 +75,7 @@ export default function CafeDetailView({ data, nearby }: { data: CafeDetailRespo
             <a href="#opiniones" className="flex items-center gap-2 text-white/70 hover:text-white">
               <span className="font-semibold text-white">{formatRating(rating)}</span>
               <Stars value={rating} />
-              <span className="text-white/50">{ratingCount} {ratingCount === 1 ? "opinión" : "opiniones"} en UZEED</span>
+              <span className="text-white/50">({ratingCount}) en UZEED</span>
             </a>
           )}
         </div>
@@ -107,30 +107,18 @@ export default function CafeDetailView({ data, nearby }: { data: CafeDetailRespo
 
         <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_340px]">
           <div className="min-w-0 space-y-10">
-            <section>
-              <h2 className="text-lg font-semibold text-white/90">Sobre {cafe.name}</h2>
-              {cafe.description ? (
-                <div className="mt-3 space-y-3 text-sm leading-relaxed text-white/65">
-                  {cafe.description.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
-                </div>
-              ) : (
-                <p className="mt-3 text-sm leading-relaxed text-white/65">
-                  {cafe.name} es un café con piernas en {place}
-                  {comuna && !comuna.isMetro && comuna.region ? `, ${comuna.region}` : ""}, ubicado en {cafe.address.split(",")[0]}.
-                  {cafe.googleRating != null && cafe.googleRatingCount
-                    ? ` Tiene una calificación de ${cafe.googleRating.toLocaleString("es-CL")} estrellas en Google sobre ${cafe.googleRatingCount.toLocaleString("es-CL")} reseñas.`
-                    : ""}
-                  {cafe.openingHours?.length ? " Revisa el horario de atención y cómo llegar en esta ficha." : ""}
-                </p>
-              )}
-            </section>
+            {cafe.description && (
+              <section className="space-y-3 text-sm leading-relaxed text-white/65">
+                {cafe.description.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
+              </section>
+            )}
 
             {cafe.googleReviews.length > 0 && (
               <section>
                 <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="text-lg font-semibold text-white/90">Reseñas en Google</h2>
+                  <h2 className="text-lg font-semibold text-white/90">Reseñas de Google</h2>
                   {cafe.googleMapsUri && (
-                    <a href={cafe.googleMapsUri} target="_blank" rel="noopener nofollow" className="shrink-0 text-[13px] text-amber-200/80 hover:text-amber-100">Ver todas en Google</a>
+                    <a href={cafe.googleMapsUri} target="_blank" rel="noopener nofollow" className="shrink-0 text-[13px] text-amber-200/80 hover:text-amber-100">Ver todas</a>
                   )}
                 </div>
                 <ul className="mt-4 space-y-3">
@@ -157,12 +145,11 @@ export default function CafeDetailView({ data, nearby }: { data: CafeDetailRespo
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-right text-[11px] text-white/35">Reseñas y calificación: Google</p>
               </section>
             )}
 
             <section id="opiniones">
-              <h2 className="text-lg font-semibold text-white/90">Opiniones en UZEED</h2>
+              <h2 className="text-lg font-semibold text-white/90">Opiniones</h2>
               <div className="mt-4">
                 <CafeReviewForm slug={cafe.slug} path={path} />
               </div>
@@ -182,7 +169,7 @@ export default function CafeDetailView({ data, nearby }: { data: CafeDetailRespo
                   ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-sm text-white/45">Aún no hay opiniones de usuarios de UZEED. Sé el primero.</p>
+                <p className="mt-3 text-sm text-white/45">Aún no hay opiniones.</p>
               )}
             </section>
           </div>
@@ -227,8 +214,8 @@ export default function CafeDetailView({ data, nearby }: { data: CafeDetailRespo
         {nearby.length > 0 && (
           <section className="mt-14">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="text-lg font-semibold text-white/90">Otros cafés con piernas cerca</h2>
-              <Link href={`${CAFES_PATH}/${cafe.comuna}`} className="shrink-0 text-sm text-amber-200/80 hover:text-amber-100">Ver todos en {place}</Link>
+              <h2 className="text-lg font-semibold text-white/90">Cerca</h2>
+              <Link href={`${CAFES_PATH}/${cafe.comuna}`} className="shrink-0 text-sm text-amber-200/80 hover:text-amber-100">Ver {place}</Link>
             </div>
             <div className="mt-4 grid grid-cols-1 gap-x-5 gap-y-8 min-[480px]:grid-cols-2 lg:grid-cols-4">
               {nearby.map((c) => <CafeCard key={c.id} cafe={c} distanceKm={c.distanceKm} />)}

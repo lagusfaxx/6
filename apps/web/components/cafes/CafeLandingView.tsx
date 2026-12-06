@@ -45,8 +45,6 @@ export default function CafeLandingView({
     ...(comuna ? [{ name: comuna.name }] : []),
   ];
 
-  const rated = cafes.filter((c) => c.googleRating != null);
-  const best = rated.length ? [...rated].sort((a, b) => (b.googleRating! - a.googleRating!) || ((b.googleRatingCount || 0) - (a.googleRatingCount || 0)))[0] : null;
 
   return (
     <div className="-mx-4 -mt-4 px-4 pb-16 text-white">
@@ -56,13 +54,12 @@ export default function CafeLandingView({
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/55">
           {cafes.length > 0 ? (
             <>
-              {cafes.length} {cafes.length === 1 ? "café con piernas" : "cafés con piernas"}
-              {comuna ? ` en ${comuna.name}` : ""} con dirección, mapa, horario, fotos y calificaciones de Google y de usuarios de UZEED.
+              {cafes.length} {cafes.length === 1 ? "local" : "locales"}{comuna ? ` en ${comuna.name}` : ""}.
             </>
           ) : comuna ? (
-            <>Aún no hay cafés con piernas publicados en {comuna.name}.{nearby.length ? " Estos son los más cercanos." : ""}</>
+            <>Todavía no tenemos locales en {comuna.name}.{nearby.length ? " Estos quedan cerca." : ""}</>
           ) : (
-            <>El directorio de cafés con piernas de Chile: dirección, mapa, horario y calificaciones.</>
+<>Pronto.</>
           )}
         </p>
         {(chips.length > 0 || showMetroChip) && (
@@ -106,28 +103,22 @@ export default function CafeLandingView({
       {cafes.length === 0 && nearby.length === 0 && (
         <div className="mx-auto mt-6 max-w-xl rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-6 py-10 text-center">
           <Coffee className="mx-auto h-8 w-8 text-white/25" />
-          <p className="mt-3 font-semibold text-white/80">Aún no hay cafés con piernas {comuna ? `en ${comuna.name}` : "publicados"}</p>
+          <p className="mt-3 font-semibold text-white/80">Nada por aquí todavía</p>
           {comuna && (
             <Link href={CAFES_PATH} className="btn-secondary mt-4 inline-block px-4 py-2 text-sm">Ver todos</Link>
           )}
         </div>
       )}
 
-      <section className="mx-auto mt-14 max-w-3xl text-sm leading-relaxed text-white/55">
-        <h2 className="text-lg font-semibold text-white/90">
-          {comuna ? `Cafés con piernas en ${comuna.name}` : "Qué es un café con piernas"}
-        </h2>
-        <p className="mt-3">
-          El café con piernas es una tradición chilena que nació en el centro de Santiago en los años 70: cafeterías de barra
-          atendidas por garzonas, donde se toma un espresso o un cortado de pie y se conversa. Hoy los hay de vitrinas abiertas,
-          a la vista desde la calle, y de vidrios oscuros{comuna && !comuna.isMetro ? `, y ${comuna.name} tiene los suyos` : ", repartidos sobre todo en Santiago Centro y Providencia"}.
-        </p>
-        <p className="mt-3">
-          En UZEED cada local tiene su ficha con la dirección, el mapa y cómo llegar, el horario de atención, fotos y la
-          calificación pública en Google junto a las opiniones de usuarios de UZEED.
-          {best && best.googleRating != null ? ` El mejor evaluado${comuna ? ` en ${comuna.name}` : ""} es ${best.name}, con ${best.googleRating.toLocaleString("es-CL")} estrellas en Google.` : ""}
-        </p>
-      </section>
+      {!comuna && (
+        <section className="mx-auto mt-14 max-w-3xl text-sm leading-relaxed text-white/55">
+          <h2 className="text-lg font-semibold text-white/90">Café con piernas</h2>
+          <p className="mt-3">
+            Cafeterías de barra atendidas por garzonas, un clásico del centro de Santiago desde los 70. Las hay de vitrina
+            abierta y de vidrios oscuros.
+          </p>
+        </section>
+      )}
 
       <Faq items={cafeFaq(place, cafes.length)} />
 

@@ -36,9 +36,10 @@ export default function CafeCard({ cafe, distanceKm, priority = false }: { cafe:
           <span className="truncate">{cafe.address.split(",")[0]} · {place}</span>
         </p>
         <p className="mt-1 text-[12px] text-white/40">
-          {cafe.googleRatingCount ? `${cafe.googleRatingCount.toLocaleString("es-CL")} reseñas en Google` : "Sin reseñas en Google"}
-          {cafe.ratingCount > 0 && cafe.rating != null && <> · ★ {formatRating(cafe.rating)} en UZEED ({cafe.ratingCount})</>}
-          {distanceKm != null && <> · a {distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm.toFixed(1).replace(".", ",")} km`}</>}
+          {[
+            cafe.googleRatingCount ? `${cafe.googleRatingCount.toLocaleString("es-CL")} reseñas` : null,
+            distanceKm != null ? `a ${distanceKm < 1 ? `${Math.round(distanceKm * 1000)} m` : `${distanceKm.toFixed(1).replace(".", ",")} km`}` : null,
+          ].filter(Boolean).join(" · ")}
         </p>
       </div>
     </Link>
