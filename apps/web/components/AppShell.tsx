@@ -101,6 +101,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     /* Moteles: las landings por comuna y las fichas traen su ruta de migas. */
     pathname.startsWith("/moteles/") ||
     pathname.startsWith("/motel/") ||
+    /* Café con piernas: listado, comunas y fichas traen su ruta de migas. */
+    pathname === "/cafe-con-piernas" ||
+    pathname.startsWith("/cafe-con-piernas/") ||
     /* Landings para dueños de moteles: la flecha flotante tapaba la etiqueta. */
     ["/publicar-motel", "/reservas-online-motel", "/publicidad-para-moteles", "/publicidad"].includes(pathname) ||
     /* Publicidad: crear y panel traen su propio enlace para volver. */

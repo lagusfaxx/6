@@ -5,7 +5,9 @@ import rateLimit from "express-rate-limit";
 import { prisma } from "../db";
 import { requireAuth } from "../auth/middleware";
 import { asyncHandler } from "../lib/asyncHandler";
-import { canMessage } from "./canMessage";
+import { blockState, canMessage, hasWrittenTo } from "./canMessage";
+import { emitAdminEvent } from "../lib/adminEvents";
+import { encountersBetween } from "../encounters/service";
 import { LocalStorageProvider } from "../storage/localStorageProvider";
 import { config } from "../config";
 import { validateUploadedFile } from "../lib/uploads";
@@ -141,6 +143,9 @@ messagesRouter.get("/messages/:userId", requireAuth, asyncHandler(async (req, re
       avatarUrl: true,
       profileType: true,
       city: true,
+      isVerified: true,
+      isOnline: true,
+      lastSeen: true,
       quickReplies: true,
       riskHoldAt: true
     }
@@ -176,11 +181,57 @@ messagesRouter.get("/messages/:userId", requireAuth, asyncHandler(async (req, re
   // Retenida por actividad sospechosa: el cliente ve un aviso en el chat y
   // no se le ofrecen las preguntas rápidas (ver risk/accountRisk.ts).
   const accountHold = Boolean(riskHoldAt);
+  const [block, canSendImages, encounters] = await Promise.all([
+    blockState(me, other),
+    hasWrittenTo(other, me),
+    encountersBetween(me, other),
+  ]);
   return res.json({
     messages,
     other: { ...otherPublic, accountHold },
+    /* Bloqueos, si ya puede mandar fotos (la otra persona le respondió alguna
+       vez) y las solicitudes de encuentro que aparecen en el chat. */
+    chat: { ...block, canSendImages },
+    encounters,
     quickReplies: otherUser.profileType === "PROFESSIONAL" && !accountHold ? quickReplyTopicsFor(quickReplies) : []
   });
+}));
+
+/* Bloquear: ninguna de las dos personas puede volver a escribirle a la otra
+   (quien bloquea puede desbloquear). Con report=true también avisa al equipo. */
+const REPORT_REASONS = new Set(["FOTOS_NO_PEDIDAS", "ACOSO", "ESTAFA", "PERFIL_FALSO", "SPAM", "OTRO"]);
+
+messagesRouter.post("/messages/:userId/block", requireAuth, asyncHandler(async (req, res) => {
+  const me = req.session.userId;
+  const other = req.params.userId;
+  if (!me || !isUUID(me) || !isUUID(other) || me === other) return res.status(400).json({ error: "INVALID_TARGET_ID" });
+  const target = await prisma.user.findUnique({ where: { id: other }, select: { id: true, username: true } });
+  if (!target) return res.status(404).json({ error: "USER_NOT_FOUND" });
+  const report = req.body?.report === true;
+  const reason = REPORT_REASONS.has(String(req.body?.reason)) ? String(req.body.reason) : report ? "OTRO" : null;
+  await prisma.userBlock.upsert({
+    where: { blockerId_blockedId: { blockerId: me, blockedId: other } },
+    create: { blockerId: me, blockedId: other, reported: report, reason },
+    update: report ? { reported: true, reason } : {},
+  });
+  if (report) {
+    const reporter = await prisma.user.findUnique({ where: { id: me }, select: { username: true } });
+    await emitAdminEvent({
+      type: "content_reported",
+      contentType: "message",
+      targetId: other,
+      user: `@${reporter?.username ?? "?"} reportó a @${target.username} (${reason})`,
+    }).catch(() => {});
+  }
+  return res.json({ ok: true, iBlocked: true });
+}));
+
+messagesRouter.delete("/messages/:userId/block", requireAuth, asyncHandler(async (req, res) => {
+  const me = req.session.userId;
+  const other = req.params.userId;
+  if (!me || !isUUID(me) || !isUUID(other)) return res.status(400).json({ error: "INVALID_TARGET_ID" });
+  await prisma.userBlock.deleteMany({ where: { blockerId: me, blockedId: other } });
+  return res.json({ ok: true, iBlocked: false });
 }));
 
 // Eliminar el chat sólo para quien lo pide: se guarda la fecha y se dejan de
@@ -221,6 +272,8 @@ messagesRouter.post("/messages/:userId/typing", requireAuth, asyncHandler(async 
   const now = Date.now();
   if ((typingAllowed.get(key) ?? 0) < now) {
     if (!(await canMessage(me, other))) return res.status(204).end();
+    const block = await blockState(me, other);
+    if (block.iBlocked || block.theyBlocked) return res.status(204).end();
     typingAllowed.set(key, now + 10 * 60 * 1000);
     if (typingAllowed.size > 5000) {
       for (const [k, until] of typingAllowed) if (until < now) typingAllowed.delete(k);
@@ -239,6 +292,8 @@ messagesRouter.post("/messages/:userId", requireAuth, messageLimiter, asyncHandl
   if (!isUUID(other)) return res.status(400).json({ error: "INVALID_TARGET_ID" });
   const allowed = await canMessage(me, other);
   if (!allowed) return res.status(403).json({ error: "CHAT_NOT_ALLOWED" });
+  const block = await blockState(me, other);
+  if (block.iBlocked || block.theyBlocked) return res.status(403).json({ error: "CHAT_BLOCKED", message: "No puedes escribir en este chat." });
   const body = String(req.body?.body || "").trim();
   if (!body) return res.status(400).json({ error: "EMPTY_MESSAGE" });
   if (body.length > 5000) return res.status(400).json({ error: "MESSAGE_TOO_LONG", message: "Máximo 5000 caracteres por mensaje" });
@@ -314,6 +369,13 @@ messagesRouter.post("/messages/:userId/attachment", requireAuth, messageLimiter,
   if (!isUUID(other)) return res.status(400).json({ error: "INVALID_TARGET_ID" });
   const allowed = await canMessage(me, other);
   if (!allowed) return res.status(403).json({ error: "CHAT_NOT_ALLOWED" });
+  const block = await blockState(me, other);
+  if (block.iBlocked || block.theyBlocked) return res.status(403).json({ error: "CHAT_BLOCKED", message: "No puedes escribir en este chat." });
+  // Fotos sólo con consentimiento: la otra persona tiene que haberle escrito
+  // alguna vez. Evita fotos íntimas no pedidas como primer contacto.
+  if (!(await hasWrittenTo(other, me))) {
+    return res.status(403).json({ error: "IMAGE_NEEDS_REPLY", message: "Podrás enviar fotos cuando te responda." });
+  }
   const file = req.file;
   if (!file) return res.status(400).json({ error: "NO_FILE" });
   const { type } = await validateUploadedFile(file, "image");

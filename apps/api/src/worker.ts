@@ -2,6 +2,7 @@ import "dotenv/config";
 import { runStatsAlerts } from "./mcp/stats/alerts";
 import { sendWeeklyReport, weeklyConfig } from "./mcp/stats/weekly";
 import cron from "node-cron";
+import { syncStaleCafes } from "./cafes/service";
 import { prisma } from "./db";
 import { sendBillingNoticeEmail, sendExpiryEmail, smtpEnabled } from "./worker/email";
 import { tickPlanOffNotices } from "./worker/planOffNotices";
@@ -17,6 +18,7 @@ import {
 } from "./lib/notificationEmail";
 import { buildUnsubscribeUrl } from "./lib/emailPrefsToken";
 import { sendInAppAndPush } from "./lib/sendReminder";
+import { expireEncounterRequests } from "./encounters/service";
 import { randomBytes } from "crypto";
 import { calculateReferralPayout } from "./referral/payout";
 import { validatePendingRedemptions } from "./referral/redeem";
@@ -853,6 +855,10 @@ async function tick() {
  * Can be called from the main API process or run standalone.
  */
 export function startWorker() {
+  // Solicitudes de encuentro sin respuesta: vencen y el cliente recibe la tarjeta.
+  cron.schedule("* * * * *", () => {
+    expireEncounterRequests().catch((err) => console.error("[worker] encounters expiry failed:", err?.message || err));
+  });
   console.log("[worker] started");
 
   cron.schedule("0 * * * *", () => {
@@ -872,6 +878,15 @@ export function startWorker() {
     "0 9 * * 1",
     () => {
       weeklyStatsReportTick().catch((e) => console.error("[worker] weekly stats report error", e));
+    },
+    { timezone: "America/Santiago" },
+  );
+
+  // Café con piernas: refresco de los datos de Google (rating, reseñas, fotos).
+  cron.schedule(
+    "40 4 * * *",
+    () => {
+      syncStaleCafes().catch((e) => console.error("[worker] cafes sync error", e));
     },
     { timezone: "America/Santiago" },
   );

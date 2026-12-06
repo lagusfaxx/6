@@ -25,16 +25,21 @@ export const revalidate = 3600;
 
 const SITE = "https://uzeed.cl";
 const OG = `${SITE}/brand/isotipo-new.png`;
-const TITLE = "Publicidad para adultos en Chile: anuncia tu negocio en UZEED";
+const TITLE = "Publicidad en sitios para adultos y páginas porno en Chile";
 const DESCRIPTION =
-  "Publicidad en UZEED para moteles, sex shops, bares y páginas para adultos. Banners por comuna o en todo Chile, con revisión, estadísticas de vistas y clicks, y pago en línea. Simula tu campaña con nuestro tráfico real.";
+  "Publicidad para adultos en UZEED, sitio +18 de Chile con escorts, videos y fotos. Banners para sex shops, moteles, bares y páginas porno, por comuna o en todo el país. Simula tu campaña con tráfico real.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   keywords: [
+    "publicidad sitios para adultos",
+    "publicidad páginas porno",
+    "publicidad para adultos",
     "publicidad para adultos chile",
-    "publicidad sitio para adultos",
+    "publicidad en páginas para adultos",
+    "publicidad porno",
+    "anunciar en páginas porno",
     "anunciar en uzeed",
     "publicidad para moteles",
     "publicidad sex shop",
@@ -86,6 +91,7 @@ const STEPS = [
 ];
 
 const FAQ = [
+  { q: "¿Se puede hacer publicidad en páginas porno?", a: "Sí. UZEED es un sitio para adultos y vende banners directos, sin intermediarios." },
   { q: "¿Cuánto cuesta anunciar en UZEED?", a: "Desde $10.000 al mes por comuna. Los precios de cada plan están arriba." },
   { q: "¿Y si no aprueban mi banner?", a: "No pagas. Te decimos qué cambiar y lo vuelves a enviar." },
   { q: "¿Puedo poner contenido explícito?", a: "No. Sugerente sí, desnudos no." },
@@ -118,10 +124,10 @@ export default async function PublicidadPage() {
             <BarChart3 className="h-3.5 w-3.5" /> Publicidad en UZEED
           </span>
           <h1 className="mt-4 text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
-            Anuncia tu negocio en UZEED
+            Publicidad en sitios para adultos
           </h1>
           <p className="mt-4 text-[15px] leading-relaxed text-white/65 sm:text-lg">
-            Tu banner frente a miles de personas que buscan compañía en Chile, en tu comuna o en todo el país.
+            Tu banner en UZEED, sitio +18 de Chile con escorts, videos y fotos: miles de personas al mes, en tu comuna o en todo el país.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link href="/publicidad/crear" className="btn-primary px-6 py-3.5 text-[15px]">
@@ -284,9 +290,10 @@ export default async function PublicidadPage() {
 
       {/* SEO */}
       <section className="mx-auto mt-14 max-w-3xl text-[14px] leading-relaxed text-white/55">
-        <h2 className="text-xl font-semibold text-white/90">Publicidad para adultos en Chile</h2>
+        <h2 className="text-xl font-semibold text-white/90">Publicidad en páginas porno y para adultos en Chile</h2>
         <p className="mt-3">
-          Anuncia tu motel, sex shop, bar o página en Santiago, Maipú, Providencia, Ñuñoa, Puente Alto, Viña del Mar,
+          Google Ads y las redes sociales no aceptan publicidad para adultos. En UZEED sí: anuncia tu sex shop, motel,
+          bar, página porno o de contenido +18 en Santiago, Maipú, Providencia, Ñuñoa, Puente Alto, Viña del Mar,
           Concepción y el resto de Chile. ¿Tienes un motel?{" "}
           <Link href="/publicar-motel" className="text-fuchsia-300 hover:text-fuchsia-200">Publícalo gratis en el directorio</Link>.
         </p>
@@ -309,7 +316,7 @@ export default async function PublicidadPage() {
           "@context": "https://schema.org",
           "@type": "Service",
           name: TITLE,
-          serviceType: "Publicidad online para negocios para adultos",
+          serviceType: "Publicidad en sitios para adultos y páginas porno",
           description: DESCRIPTION,
           url: `${SITE}/publicidad`,
           areaServed: { "@type": "Country", name: "Chile" },

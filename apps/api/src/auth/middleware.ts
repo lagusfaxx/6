@@ -23,6 +23,7 @@ const PUBLIC_PREFIXES = [
   "/categories",        // ✅ HOME necesita esto sin sesión
   "/professionals",     // ✅ directorio público (solo GET)
   "/motels",            // ✅ hospedaje público
+  "/cafes",             // ✅ café con piernas (la opinión exige sesión adentro)
   "/profiles/discover", // ✅ HOME discovery sections (guests need this)
   "/profiles",          // ✅ perfil público por username/slug
   "/stories",           // ✅ stories visibles para invitados en el home

@@ -4,7 +4,8 @@ import { prisma } from "../db";
 import { canMessage } from "../messages/canMessage";
 import { sendToUser } from "../realtime/sse";
 import { emitAdminEvent } from "../lib/adminEvents";
-import { getWhatsAppProvider, sendCloudReaction, sendCloudText } from "./whatsapp";
+import { getWhatsAppProvider, normalizePhoneForWhatsApp, sendCloudReaction, sendCloudText } from "./whatsapp";
+import { ACCEPT_PAYLOAD, REJECT_PAYLOAD, respondToRequest } from "../encounters/service";
 
 /**
  * Webhook de la Cloud API de Meta: la profesional responde desde WhatsApp y
@@ -131,6 +132,51 @@ async function logReply(data: {
     .catch((err) => console.error("[whatsapp:webhook] reply log failed:", err?.message || err));
 }
 
+/**
+ * Botones de la solicitud de encuentro: llegan como "button" (plantilla) o
+ * "interactive" (mensaje con botones). Devuelve false si no es uno de esos.
+ */
+async function handleEncounterButton(from: string, wamid: string, message: any): Promise<boolean> {
+  const payload: string =
+    message?.type === "button"
+      ? String(message?.button?.payload || "")
+      : message?.type === "interactive"
+        ? String(message?.interactive?.button_reply?.id || "")
+        : "";
+  const accept = payload.startsWith(ACCEPT_PAYLOAD);
+  if (!accept && !payload.startsWith(REJECT_PAYLOAD)) return false;
+  const id = payload.slice((accept ? ACCEPT_PAYLOAD : REJECT_PAYLOAD).length);
+
+  const request = /^[0-9a-f-]{36}$/i.test(id)
+    ? await prisma.encounterRequest.findUnique({
+        where: { id },
+        select: { professionalId: true, professional: { select: { phone: true } } },
+      })
+    : null;
+  // Sólo vale si el botón lo apretó el número de la profesional de esa solicitud.
+  if (!request || normalizePhoneForWhatsApp(request.professional.phone) !== from) {
+    await sendCloudText(from, `No encontré esa solicitud. Revisa tus chats en ${CHAT_URL}`);
+    return true;
+  }
+  const out = await respondToRequest(id, request.professionalId, accept, "WHATSAPP");
+  if (out.ok) {
+    await sendCloudText(
+      from,
+      accept
+        ? `✅ Listo, aceptaste la solicitud de ${out.clientName}. Le dimos tu número para que te contacte.`
+        : `Rechazaste la solicitud de ${out.clientName}. Le dijimos que te escriba para conocer tus horarios.`,
+    );
+    await sendCloudReaction(from, wamid, accept ? "✅" : "👌");
+  } else if (out.reason === "EXPIRED") {
+    await sendCloudText(from, `⌛ Esta solicitud ya venció. ${out.clientName} puede escribirte por el chat: ${CHAT_URL}`);
+  } else if (out.reason === "NOT_PENDING") {
+    const was =
+      out.status === "ACCEPTED" ? "aceptada" : out.status === "REJECTED" ? "rechazada" : out.status === "CANCELLED" ? "cancelada por el cliente" : "vencida";
+    await sendCloudText(from, `Esta solicitud ya estaba ${was}.`);
+  }
+  return true;
+}
+
 async function handleIncoming(message: any): Promise<void> {
   const from = String(message?.from || "");
   const wamid = String(message?.id || "");
@@ -143,6 +189,9 @@ async function handleIncoming(message: any): Promise<void> {
     create: { waId: from, lastInboundAt: new Date() },
     update: { lastInboundAt: new Date() },
   });
+
+  // Botón Aceptar / Rechazar de una solicitud de encuentro.
+  if (await handleEncounterButton(from, wamid, message)) return;
 
   const contextId = typeof message?.context?.id === "string" ? message.context.id : null;
   const relay = contextId

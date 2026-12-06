@@ -10,6 +10,7 @@ const footerLinks = {
     { label: "Escorts Hombres", href: "/hombres" },
     { label: "Escorts Trans Chile", href: "/escorts?profileTags=trans" },
     { label: "Moteles", href: "/moteles" },
+    { label: "Café con piernas", href: "/cafe-con-piernas" },
     { label: "Sex Shop Online", href: "/sexshop" },
     { label: "Creadoras de contenido", href: "/contenido" },
   ],

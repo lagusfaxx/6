@@ -21,6 +21,7 @@ import { connectRealtime } from "../../lib/realtime";
 import Avatar from "../../components/Avatar";
 import AutoReplySettings from "../../components/AutoReplySettings";
 import QuickRepliesSettings from "../../components/QuickRepliesSettings";
+import { encounterPreview } from "../../components/chat/Encounter";
 import useMe from "../../hooks/useMe";
 
 type Conversation = {
@@ -415,7 +416,7 @@ export default function ChatInboxPage() {
         <div className="space-y-0.5">
           {filtered.map((c) => {
             const isImage = c.lastMessage.body.startsWith("ATTACHMENT_IMAGE:");
-            const preview = isImage ? "Imagen adjunta" : c.lastMessage.body;
+            const preview = isImage ? "Imagen adjunta" : encounterPreview(c.lastMessage.body) ?? c.lastMessage.body;
             const hasUnread = c.unreadCount > 0;
             const online = isOnline(c.lastMessage.createdAt);
             const recentlyActive = isRecentlyActive(c.lastMessage.createdAt);
