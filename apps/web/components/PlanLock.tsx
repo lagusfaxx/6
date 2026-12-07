@@ -41,6 +41,8 @@ type Access = {
   lockedViews?: number;
   /** Hasta cuándo su perfil sale en gris en el directorio; después desaparece. */
   greyUntil?: string | null;
+  /** La prueba terminó al llegar a este número de clientes. */
+  trialContacts?: number | null;
 };
 
 export function usePlanLock(pathname: string) {
@@ -84,6 +86,7 @@ function reasonText(access: Access | null) {
     const when = new Date(access.expiredAt).toLocaleDateString("es-CL", { day: "numeric", month: "long" });
     return `Tu plan venció el ${when}`;
   }
+  if (access?.trialContacts) return `${access.trialContacts} clientes te contactaron y se terminó tu prueba gratis`;
   return "Se terminó tu prueba gratis";
 }
 

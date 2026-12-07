@@ -118,7 +118,7 @@ async function handleFeed(req: any, res: any, mediaType?: "IMAGE" | "VIDEO") {
           latitude: true,
           longitude: true,
           membershipExpiresAt: true,
-          shopTrialEndsAt: true
+          shopTrialEndsAt: true, trialContactCapAt: true
         }
       }
     }
@@ -237,7 +237,7 @@ feedRouter.get("/dashboard", requireAuth, asyncHandler(async (req, res) => {
     where: { id: req.session.userId! },
     select: {
       membershipExpiresAt: true,
-      shopTrialEndsAt: true,
+      shopTrialEndsAt: true, trialContactCapAt: true,
       profileType: true,
       avatarUrl: true,
       coverUrl: true,

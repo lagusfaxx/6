@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { TrialText } from "../../../lib/billingPublic";
+import { TrialText, TrialCapNote } from "../../../lib/billingPublic";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -198,7 +198,7 @@ export default function GoogleTypeChooserClient() {
                     </div>
                     <p className="mt-0.5 text-xs text-white/65 leading-relaxed">
                       Sin tarjeta de crédito. Completa tu perfil (teléfono,
-                      dirección y fotos) y un admin te llamará para verificarte.
+                      dirección y fotos) y un admin te llamará para verificarte.<TrialCapNote />
                     </p>
                   </div>
                 </div>

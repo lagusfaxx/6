@@ -26,6 +26,7 @@ import {
   X,
   MessageSquare,
   ChevronDown,
+  Loader2,
 } from "lucide-react";
 import { PHONE_ERROR, formatPhone, isValidPhone, normalizePhone } from "../lib/phone";
 
@@ -102,6 +103,9 @@ export default function ProfessionalRegisterForm({
   lockEmail = false,
   skipPassword = false,
   submitLabel,
+  submitting = false,
+  processingPhotos = false,
+  uploadPct = null,
 }: {
   termsAccepted: boolean;
   onOpenTerms: () => void;
@@ -119,6 +123,12 @@ export default function ProfessionalRegisterForm({
   lockEmail?: boolean;
   skipPassword?: boolean;
   submitLabel?: string;
+  /** La cuenta se está creando: el botón queda bloqueado. */
+  submitting?: boolean;
+  /** Fotos recién elegidas que todavía se están preparando. */
+  processingPhotos?: boolean;
+  /** % de subida de las fotos al crear la cuenta. */
+  uploadPct?: number | null;
 }) {
   const [subStep, setSubStep] = useState(1);
   const [direction, setDirection] = useState(1);
@@ -236,6 +246,7 @@ export default function ProfessionalRegisterForm({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting || processingPhotos) return;
     const err = validateStep(subStep);
     if (err) {
       setError(err);
@@ -539,7 +550,7 @@ export default function ProfessionalRegisterForm({
                       : "bg-white/10 text-white/60"
                   }`}
                 >
-                  {galleryFiles.length}/{maxPhotos}
+                  {processingPhotos ? <Loader2 className="inline h-3 w-3 animate-spin" /> : `${galleryFiles.length}/${maxPhotos}`}
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -795,9 +806,20 @@ export default function ProfessionalRegisterForm({
           </button>
           <button
             type="submit"
-            className="btn-primary flex h-12 flex-1 items-center justify-center gap-2 text-base"
+            disabled={submitting || processingPhotos}
+            className="btn-primary flex h-12 flex-1 items-center justify-center gap-2 text-base disabled:opacity-70"
           >
-            {subStep < TOTAL_STEPS ? (
+            {submitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {uploadPct != null && uploadPct < 100 ? `Subiendo fotos ${uploadPct}%` : "Creando tu perfil…"}
+              </>
+            ) : processingPhotos ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Preparando fotos…
+              </>
+            ) : subStep < TOTAL_STEPS ? (
               <>
                 {/* En el paso opcional, si no escribió nada, se nota que
                     puede saltarlo. */}

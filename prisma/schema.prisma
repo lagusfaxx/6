@@ -500,6 +500,9 @@ model User {
   needsTrialChoice    Boolean           @default(false)
   /// Cuándo eligió y empezó su prueba (los días se cuentan desde acá).
   trialStartedAt      DateTime?
+  /// Cuándo su prueba gratis se terminó por llegar al tope de contactos
+  /// (billing_trial_contact_limit). Sólo cuenta con el tope encendido.
+  trialContactCapAt   DateTime?
   termsAcceptedAt     DateTime?
   /// Momento en que el perfil se publicó por primera vez. Nació para retener
   /// la publicación hasta tener la ficha completa; esa regla se quitó porque

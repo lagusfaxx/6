@@ -6,6 +6,9 @@ import {
   graceEndsAt,
   hasPacCharge,
   isBillingEnforced,
+  trialEndMs,
+  trialEndedByContacts,
+  trialOverWhere,
 } from "../lib/billingSettings";
 import { sendInAppAndPush } from "../lib/sendReminder";
 import { getWhatsAppProvider, logDelivery, normalizePhoneForWhatsApp, sendWhatsAppNotification } from "../notifications/whatsapp";
@@ -39,10 +42,32 @@ function firstName(name: string | null | undefined, username: string): string {
 
 type Step = 1 | 2 | 3;
 
-function content(step: Step, o: { name: string; price: string; paidBefore: boolean; views: number; url: string }) {
-  const why = o.paidBefore ? "se venció tu plan" : "se terminó tu prueba gratis";
+function content(
+  step: Step,
+  o: { name: string; price: string; paidBefore: boolean; views: number; url: string; contacts: number | null },
+) {
+  const why = o.paidBefore
+    ? "se venció tu plan"
+    : o.contacts
+      ? `ya te contactaron ${o.contacts} clientes y se terminó tu prueba gratis`
+      : "se terminó tu prueba gratis";
   const views = o.views >= 30 ? o.views.toLocaleString("es-CL") : null;
 
+  if (step === 1 && o.contacts && !o.paidBefore) {
+    // Prueba cortada por el tope de contactos: el argumento es que funciona.
+    return {
+      subject: `${o.contacts} clientes te contactaron en UZEED`,
+      title: `${o.contacts} clientes te contactaron`,
+      push: `Se terminó tu prueba gratis. Activa tu plan (${o.price} al mes) para seguir recibiendo clientes.`,
+      email: [
+        `Hola ${o.name}:`,
+        `En tu prueba gratis ${o.contacts} clientes distintos abrieron tu WhatsApp desde UZEED. Con eso se terminó la prueba y tu perfil dejó de aparecer.`,
+        `Para seguir recibiendo clientes, activa tu plan (${o.price} al mes). Si lo pagas con tarjeta queda automático.`,
+        `Actívalo acá: ${o.url}`,
+      ],
+      whatsapp: `${o.contacts} clientes te contactaron por UZEED en tu prueba gratis. La prueba terminó y tu perfil dejó de aparecer: actívalo por ${o.price} al mes en uzeed.cl/pago para seguir recibiendo clientes`,
+    };
+  }
   if (step === 1) {
     return {
       subject: "Tu perfil en UZEED está apagado",
@@ -95,7 +120,6 @@ export async function tickPlanOffNotices() {
   const now = new Date();
   if (!s.enabled || !isBillingEnforced(s, now)) return;
 
-  const trialCutoff = new Date(now.getTime() - s.trialDays * DAY);
   // Mismo criterio que oculta el perfil del sitio (planActiveWhere), escrito
   // explícito por los NULL: `NOT (x > now)` descarta las filas sin fecha.
   const users = await prisma.user.findMany({
@@ -109,8 +133,7 @@ export async function tickPlanOffNotices() {
       ...(s.trialChoiceEnabled ? { needsTrialChoice: false } : {}),
       AND: [
         { OR: [{ membershipExpiresAt: null }, { membershipExpiresAt: { lte: now } }] },
-        { OR: [{ shopTrialEndsAt: null }, { shopTrialEndsAt: { lte: now } }] },
-        { createdAt: { lte: trialCutoff } },
+        trialOverWhere(now, s),
       ],
     },
     select: {
@@ -122,7 +145,7 @@ export async function tickPlanOffNotices() {
       profileViews: true,
       createdAt: true,
       membershipExpiresAt: true,
-      shopTrialEndsAt: true,
+      shopTrialEndsAt: true, trialContactCapAt: true,
       flowSubscriptionId: true,
     },
     orderBy: { createdAt: "desc" },
@@ -143,8 +166,7 @@ export async function tickPlanOffNotices() {
     const end = new Date(
       Math.max(
         u.membershipExpiresAt?.getTime() ?? 0,
-        u.shopTrialEndsAt?.getTime() ?? 0,
-        u.createdAt.getTime() + s.trialDays * DAY,
+        trialEndMs(u, s),
         grace?.getTime() ?? 0,
       ),
     );
@@ -176,7 +198,10 @@ export async function tickPlanOffNotices() {
         where: { subscriberId: u.id, purpose: { in: ["MEMBERSHIP_PLAN", "SHOP_PLAN"] }, status: "PAID" },
       })) > 0 || (u.flowSubscriptionId ? await hasPacCharge(u.id, u.flowSubscriptionId) : false);
     const name = firstName(u.displayName, u.username);
-    const c = content(step, { name, price, paidBefore, views: u.profileViews, url });
+    // Se apagó por el tope de contactos (y no porque se le acabaran los días).
+    const byContacts =
+      trialEndedByContacts(u, s) && u.trialContactCapAt!.getTime() === end.getTime() ? s.trialContactLimit : null;
+    const c = content(step, { name, price, paidBefore, views: u.profileViews, url, contacts: byContacts });
 
     await sendInAppAndPush(u.id, {
       type: "SUBSCRIPTION_RENEWED",

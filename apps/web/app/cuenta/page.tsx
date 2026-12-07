@@ -23,6 +23,7 @@ import {
   VenetianMask, ArrowRight, Bell, BadgeCheck, Trash2,
   Settings, BedDouble, CalendarDays, Package, ClipboardList,
 } from "lucide-react";
+import TrialContactsMeter from "../../components/billing/TrialContactsMeter";
 
 type Tone = "fuchsia" | "blue" | "pink" | "violet" | "emerald" | "amber" | "rose";
 
@@ -434,6 +435,7 @@ export default function AccountPage() {
               </div>
 
               <div className="mt-4 space-y-2">
+                <TrialContactsMeter contacts={subscriptionStatus.trialContacts} />
                 {isTrialPeriod && (
                   <p className="rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
                     Plan de prueba — vence en{" "}

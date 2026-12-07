@@ -13,6 +13,7 @@ import useSubscriptionStatus from "../../hooks/useSubscriptionStatus";
 import useMe from "../../hooks/useMe";
 import BankData from "../../components/marketplace/BankData";
 import type { MarketTransferData } from "../../lib/marketplace";
+import TrialContactsMeter from "../../components/billing/TrialContactsMeter";
 
 type Tab = "pac" | "flow" | "transfer";
 
@@ -213,6 +214,7 @@ export default function PagoPage() {
             <Zap className="h-6 w-6 text-fuchsia-400" />
           </div>
         </div>
+        <TrialContactsMeter contacts={sub?.trialContacts} className="mt-4" />
 
         {/* Included */}
         <ul className="mt-4 space-y-1.5">
