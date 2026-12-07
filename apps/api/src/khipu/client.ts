@@ -151,9 +151,10 @@ async function flowFetch<T>(path: string, method: "GET" | "POST", params: Record
 
   const baseUrl = config.flowBaseUrl.replace(/\/$/, "");
 
-  // Debug: log the exact payload sent to Flow (exclude signature)
-  const { s, ...debugParams } = signed;
-  console.log("[flow] request", { path, method, params: debugParams, formEncodedBody: new URLSearchParams(debugParams).toString() });
+  // Registro de lo que se manda a Flow, sin la firma, la apiKey ni el correo
+  // (los logs los ve cualquiera con acceso a Coolify).
+  const { s: _sig, apiKey: _key, email: _email, ...debugParams } = signed as Record<string, string>;
+  console.log("[flow] request", { path, method, params: debugParams });
 
   let res: Response;
   const controller = new AbortController();
