@@ -105,6 +105,7 @@ export default function ProfessionalRegisterForm({
   submitLabel,
   submitting = false,
   processingPhotos = false,
+  uploadPct = null,
 }: {
   termsAccepted: boolean;
   onOpenTerms: () => void;
@@ -126,6 +127,8 @@ export default function ProfessionalRegisterForm({
   submitting?: boolean;
   /** Fotos recién elegidas que todavía se están preparando. */
   processingPhotos?: boolean;
+  /** % de subida de las fotos al crear la cuenta. */
+  uploadPct?: number | null;
 }) {
   const [subStep, setSubStep] = useState(1);
   const [direction, setDirection] = useState(1);
@@ -809,7 +812,7 @@ export default function ProfessionalRegisterForm({
             {submitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Creando tu perfil…
+                {uploadPct != null && uploadPct < 100 ? `Subiendo fotos ${uploadPct}%` : "Creando tu perfil…"}
               </>
             ) : processingPhotos ? (
               <>

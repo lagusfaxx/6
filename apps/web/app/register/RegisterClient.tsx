@@ -10,7 +10,8 @@ import ProfessionalRegisterForm from "../../components/ProfessionalRegisterForm"
 import TermsModal from "../../components/TermsModal";
 import EmailVerification from "../../components/EmailVerification";
 import Link from "next/link";
-import { apiFetch, getApiBase, friendlyErrorMessage, safeRedirect } from "../../lib/api";
+import { apiFetch, apiUpload, getApiBase, friendlyErrorMessage, safeRedirect } from "../../lib/api";
+import UploadProgress from "../../components/UploadProgress";
 import { trackRegister } from "../../lib/registerFunnel";
 import {
   VenetianMask,
@@ -113,6 +114,8 @@ export default function RegisterClient() {
      a la vez. */
   const [registering, setRegistering] = useState(false);
   const creatingRef = useRef(false);
+  /** % de subida de las fotos (null = no se está subiendo nada). */
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
   const [galleryPreviews, setGalleryPreviews] = useState<string[]>([]);
@@ -267,7 +270,8 @@ export default function RegisterClient() {
       // apiFetch detects the FormData body and skips the JSON Content-Type so
       // the browser sets the multipart boundary; credentials are included so
       // the pending Google session cookie travels with the request.
-      await apiFetch("/auth/google/complete", { method: "POST", body: form });
+      setUploadPct(0);
+      await apiUpload("/auth/google/complete", form, setUploadPct);
     } catch (err: any) {
       const msg =
         err?.body?.message ||
@@ -277,6 +281,7 @@ export default function RegisterClient() {
       trackRegister("reg_fail", { flow: "PROFESSIONAL", google: true, message: msg });
       creatingRef.current = false;
       setRegistering(false);
+      setUploadPct(null);
       return;
     }
 
@@ -304,10 +309,12 @@ export default function RegisterClient() {
     }
 
     try {
-      await apiFetch("/auth/register", {
-        method: "POST",
-        body: isProfessional ? buildProfessionalForm(data) : JSON.stringify(data),
-      });
+      if (isProfessional) {
+        setUploadPct(0);
+        await apiUpload("/auth/register", buildProfessionalForm(data), setUploadPct);
+      } else {
+        await apiFetch("/auth/register", { method: "POST", body: JSON.stringify(data) });
+      }
       // Register auto-creates the session, no separate login needed.
     } catch (err: any) {
       // Expired code or a changed phone: the next submit verifies again.
@@ -319,6 +326,7 @@ export default function RegisterClient() {
       setStep("form");
       creatingRef.current = false;
       setRegistering(false);
+      setUploadPct(null);
       return;
     }
 
@@ -390,6 +398,8 @@ export default function RegisterClient() {
   // Email verification screen
   if (step === "verify") {
     return (
+      <>
+      <UploadProgress pct={uploadPct} />
       <EmailVerification
         email={registeredEmail}
         phone={pendingFormData?.phone}
@@ -401,6 +411,7 @@ export default function RegisterClient() {
         onBack={() => setStep("form")}
         funnelFlow={profileType ?? undefined}
       />
+      </>
     );
   }
 
@@ -411,9 +422,11 @@ export default function RegisterClient() {
   const isProForm = step === "form" && isProfessional;
 
   return (
-    /* En el teléfono todo va a pantalla completa (sin tarjeta envolvente: se
+    <>
+    <UploadProgress pct={uploadPct} />
+    {/* En el teléfono todo va a pantalla completa (sin tarjeta envolvente: se
        veía como un bloque angosto dentro de otro). En PC, dos columnas: a la
-       izquierda por qué registrarse, a la derecha el formulario. */
+       izquierda por qué registrarse, a la derecha el formulario. */}
     <div className="flex min-h-0 items-start justify-center py-0 sm:min-h-[80vh] sm:items-center sm:px-4 sm:py-10">
       {/* Fondo en PC: la foto de la marca, oscurecida para que se lea todo. */}
       <div aria-hidden className="pointer-events-none fixed inset-0 z-0 hidden lg:block">
@@ -716,6 +729,7 @@ export default function RegisterClient() {
                   }}
                   galleryFiles={galleryFiles}
                   submitting={registering}
+                  uploadPct={uploadPct}
                   processingPhotos={processingPhotos}
                   galleryPreviews={galleryPreviews}
                   onGalleryAdd={handleGalleryAdd}
@@ -768,6 +782,7 @@ export default function RegisterClient() {
         type={termsType}
       />
     </div>
+    </>
   );
 }
 

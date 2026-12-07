@@ -277,6 +277,48 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   return (await res.json()) as T;
 }
 
+/**
+ * POST multipart con avance de subida (fetch no informa el avance; XHR sí).
+ * Devuelve y falla igual que apiFetch: ApiHttpError con el body del servidor,
+ * o TypeError("Failed to fetch") si se corta la conexión.
+ * onProgress recibe 0-100 mientras suben los bytes; al llegar a 100 el
+ * servidor recién empieza a procesar las fotos.
+ */
+export function apiUpload<T>(path: string, form: FormData, onProgress?: (pct: number) => void): Promise<T> {
+  const url = `${getApiBase()}${path}`;
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.withCredentials = true;
+    for (const [k, v] of Object.entries(authVisitorHeader(path))) xhr.setRequestHeader(k, v);
+    if (onProgress) {
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0) onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
+      };
+      xhr.upload.onload = () => onProgress(100);
+    }
+    xhr.onerror = () => reject(new TypeError("Failed to fetch"));
+    xhr.ontimeout = () => reject(new TypeError("Failed to fetch"));
+    xhr.onabort = () => reject(new TypeError("Failed to fetch"));
+    xhr.onload = () => {
+      let body: any = null;
+      try {
+        body = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        body = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(body as T);
+        return;
+      }
+      if (!body) body = { error: `HTTP_${xhr.status}` };
+      const msg = (body && (body.error || body.message)) || `HTTP_${xhr.status}`;
+      reject(new ApiHttpError(msg, xhr.status, body));
+    };
+    xhr.send(form);
+  });
+}
+
 /* ─── In-memory GET cache with TTL + promise dedup ─── */
 const _cache = new Map<string, { data: any; ts: number }>();
 const _inflight = new Map<string, Promise<any>>();
