@@ -368,6 +368,14 @@ export default function HomeClient() {
     [newProfiles],
   );
 
+  /* Quien ya salió arriba (Diamond, Novedades, Destacadas, Gold) no se repite
+     en "Escorts en todo Chile": la misma persona tres veces hacía ver poca
+     oferta. */
+  const shownAboveIds = useMemo(
+    () => [...diamondCompact, ...novedades, ...spotlight, ...goldProfiles.slice(0, 10).map((p) => p.card)].map((p) => p.id),
+    [diamondCompact, novedades, spotlight, goldProfiles],
+  );
+
   return (
     <div className="min-h-[100dvh] overflow-x-hidden text-white antialiased">
       {/* ═══ HERO ═══ */}
@@ -596,7 +604,7 @@ export default function HomeClient() {
         <HotPromo variant="home" className="mb-8" />
 
         {/* ═══ FEED — filtros + destacadas + grid infinito ═══ */}
-        <HomeFeed goldProfiles={goldProfiles.map((p) => p.card)} />
+        <HomeFeed goldProfiles={goldProfiles.map((p) => p.card)} excludeIds={shownAboveIds} />
 
         {/* ═══ CAMS EN VIVO ═══ */}
         <LiveCamsSection />

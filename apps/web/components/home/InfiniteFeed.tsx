@@ -19,16 +19,22 @@ type Props = {
   emptyLabel?: string;
   /** Espacio de anuncio que se intercala en la grilla (fila completa). */
   adSlot?: AdSlotName;
+  /** Incluir en gris a las que no pagaron su plan (por defecto sí). */
+  includeExpired?: boolean;
+  /** Primer anuncio tras el perfil N, después cada M, como máximo K. */
+  adFirst?: number;
+  adEvery?: number;
+  adMax?: number;
 };
 
 /* Primer anuncio tras el perfil 6, después cada 12, como máximo 8. */
 const AD_FIRST = 6;
 const AD_EVERY = 12;
 const AD_MAX = 8;
-function adAfter(index: number) {
+function adAfter(index: number, first = AD_FIRST, every = AD_EVERY, max = AD_MAX) {
   const n = index + 1;
-  if (n < AD_FIRST || (n - AD_FIRST) % AD_EVERY !== 0) return false;
-  return (n - AD_FIRST) / AD_EVERY < AD_MAX;
+  if (n < first || (n - first) % every !== 0) return false;
+  return (n - first) / every < max;
 }
 
 type SearchResponse = {
@@ -48,6 +54,10 @@ export default function InfiniteFeed({
   excludeIds,
   emptyLabel = "Sin resultados por ahora.",
   adSlot,
+  includeExpired = true,
+  adFirst = AD_FIRST,
+  adEvery = AD_EVERY,
+  adMax = AD_MAX,
 }: Props) {
   const locationCtx = useContext(LocationFilterContext);
   const effectiveLoc = locationCtx?.effectiveLocation ?? null;
@@ -95,7 +105,7 @@ export default function InfiniteFeed({
           offset: String(nextOffset),
           withGallery: "true",
           // Las que no pagaron su plan salen en su lugar, en gris.
-          includeExpired: "true",
+          includeExpired: includeExpired ? "true" : "false",
         });
         if (effectiveLoc) {
           params.set("lat", String(effectiveLoc[0]));
@@ -145,7 +155,7 @@ export default function InfiniteFeed({
         inFlight.current = false;
       }
     },
-    [categorySlug, effectiveLoc, entityType, pageSize, seenIds, selectedCityName],
+    [categorySlug, effectiveLoc, entityType, pageSize, seenIds, selectedCityName, includeExpired],
   );
 
   // Reset whenever location/category changes
@@ -177,6 +187,10 @@ export default function InfiniteFeed({
     return () => io.disconnect();
   }, [hasMore, loading, loadPage, offset]);
 
+  /* Se filtra también al dibujar: los perfiles de arriba pueden llegar
+     después de la primera página del feed. */
+  const visibleItems = useMemo(() => items.filter((r) => !seenIds.has(r.id)), [items, seenIds]);
+
   return (
     <section className="mb-12">
       <h2 className="mb-4 text-2xl font-extrabold tracking-tight">{resolvedTitle}</h2>
@@ -187,14 +201,14 @@ export default function InfiniteFeed({
         </div>
       )}
 
-      {items.length === 0 && !loading && !error ? (
+      {visibleItems.length === 0 && !loading && !error ? (
         <p className="py-16 text-center text-white/40">{emptyLabel}</p>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {items.map((p, i) => (
+          {visibleItems.map((p, i) => (
             <Fragment key={p.id}>
               <ProfileCard profile={toHomeProfile(p)} eager={i < 4} />
-              {adSlot && adAfter(i) && i < items.length - 1 && (
+              {adSlot && adAfter(i, adFirst, adEvery, adMax) && i < visibleItems.length - 1 && (
                 <AdSlot slot={adSlot} width={300} height={250} fluid className="col-span-full my-2" />
               )}
             </Fragment>

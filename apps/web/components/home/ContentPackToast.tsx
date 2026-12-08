@@ -12,8 +12,7 @@ import { useDiscreet } from "../DiscreetProvider";
  * finge un mensaje ("te escribió"): dice lo que es, contenido de creadoras
  * reales, y lleva a la sección.
  *
- * Sale cada vez que se entra al inicio (también al volver del chat u otra
- * sección), a los pocos segundos. Para no molestar: nunca encima del aviso de
+ * Sale una vez por visita, cuando ya bajaron un poco por el inicio. Para no molestar: nunca encima del aviso de
  * edad ni en modo discreto, se va sola si no la tocan y "Ahora no" sólo la
  * cierra por esta vez.
  */
@@ -28,9 +27,6 @@ type Creator = {
 
 const AGE_KEY = "uzeed:ageVerified";
 const SEEN_KEY = "uzeed:packToastShown";
-/* La primera vez espera a que miren el inicio; al volver sale antes. */
-const APPEAR_MS = 6_000;
-const REAPPEAR_MS = 2_500;
 const VISIBLE_MS = 25_000;
 const ROTATE_MS = 2_600;
 
@@ -60,10 +56,20 @@ export default function ContentPackToast() {
   const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
-    if (discreet) return;
+    /* Una vez por visita y recién cuando ya bajaron por el inicio: saliendo
+       a los pocos segundos tapaba el titular antes de que vieran a una sola
+       profesional. */
+    if (discreet || seenThisVisit()) return;
     const controller = new AbortController();
     let hideTimer: number | undefined;
-    const showTimer = window.setTimeout(() => {
+    let showTimer: number | undefined;
+    const onScroll = () => {
+      if (window.scrollY < window.innerHeight * 1.5) return;
+      window.removeEventListener("scroll", onScroll);
+      showTimer = window.setTimeout(show, 1_500);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    function show() {
       apiFetch<{ creators: Creator[] }>("/directory/creators?limit=10&gender=FEMALE", { signal: controller.signal })
         .then((r) => {
           const list = (r?.creators ?? []).filter((c) => c.photos[0]);
@@ -78,8 +84,9 @@ export default function ContentPackToast() {
           hideTimer = window.setTimeout(() => setOpen(false), VISIBLE_MS);
         })
         .catch(() => {});
-    }, seenThisVisit() ? REAPPEAR_MS : APPEAR_MS);
+    }
     return () => {
+      window.removeEventListener("scroll", onScroll);
       controller.abort();
       window.clearTimeout(showTimer);
       window.clearTimeout(hideTimer);

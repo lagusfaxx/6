@@ -25,13 +25,15 @@ export default function NovedadesCarousel({
         <h2 className="text-2xl font-extrabold tracking-tight">Novedades</h2>
       </div>
 
-      <RowScroller className="-mx-4 snap-x snap-mandatory gap-4 px-4 pb-2 sm:mx-0 sm:px-0">
+      <RowScroller className="-mx-4 snap-x snap-mandatory gap-3 px-4 pb-2 sm:mx-0 sm:px-0">
         {profiles.map((p) => (
           <div
             key={p.id}
-            className="w-[88vw] max-w-[420px] shrink-0 snap-start sm:w-[60vw] md:w-[420px]"
+            className="w-[44vw] max-w-[230px] shrink-0 snap-start sm:w-[30vw] md:w-[230px]"
           >
-            <ProfileCard profile={p} aspect="aspect-[4/5]" large />
+            {/* Del mismo tamaño que el resto del inicio: una sola tarjeta
+                gigante rompía el ritmo y escondía que hay más. */}
+            <ProfileCard profile={p} />
           </div>
         ))}
       </RowScroller>

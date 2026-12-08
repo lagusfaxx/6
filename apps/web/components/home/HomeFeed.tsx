@@ -21,9 +21,11 @@ import InfiniteFeed from "./InfiniteFeed";
 type Props = {
   /** Perfiles del plan Gold. Diamond va arriba del mapa, no aquí. */
   goldProfiles: DestacadaProfile[];
+  /** Perfiles que ya salieron más arriba en el inicio. */
+  excludeIds?: string[];
 };
 
-export default function HomeFeed({ goldProfiles }: Props) {
+export default function HomeFeed({ goldProfiles, excludeIds }: Props) {
   const gold = goldProfiles.slice(0, 10);
 
   return (
@@ -35,7 +37,9 @@ export default function HomeFeed({ goldProfiles }: Props) {
       {/* Sin filtro de categoría: con "escort,masajes" quedaban fuera las de
           otras categorías (experiencias íntimas, videollamadas) aunque sí
           salían en Novedades. El inicio muestra a todas. */}
-      <InfiniteFeed categorySlug="" adSlot="homeFeed" />
+      {/* El inicio es la vitrina: sin las "No disponible" (siguen en los
+          listados) y con menos publicidad que los listados. */}
+      <InfiniteFeed categorySlug="" adSlot="homeFeed" excludeIds={excludeIds} includeExpired={false} adFirst={12} adEvery={24} adMax={3} />
     </>
   );
 }
