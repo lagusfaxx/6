@@ -933,7 +933,7 @@ export default function ProfileDetailView({
   const ratingCount = surveySummary?.count ?? professional.reviewCount ?? 0;
 
   return (
-    <div className="-mx-4 w-[calc(100%+2rem)] overflow-x-clip pb-40 md:pb-10">
+    <div className="-mx-4 w-[calc(100%+2rem)] overflow-x-clip pb-6 md:pb-10">
       {/* Ficha.
           Sin tarjetas dentro de tarjetas: la foto es la única superficie y
           todo lo demás se ordena con tipografía y líneas de 1px. Los recuadros
@@ -1571,7 +1571,7 @@ export default function ProfileDetailView({
               </div>
             ) : (
               <p className="text-sm text-white/40 text-center py-4">
-                Aun no hay calificaciones. Se el primero en calificar.
+                Aún no hay calificaciones. Sé el primero en calificar.
               </p>
             )}
           </section>

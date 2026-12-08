@@ -378,8 +378,19 @@ export default function HomeMapSection({ fullBleed = false }: Props) {
             onMarkerDeselect={handleMarkerDeselect}
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-white/25">
-            <MapPin className="mr-1.5 h-4 w-4" />
+          /* Mientras llega el mapa: una cuadrícula tenue con el pin al centro,
+             para que se lea como mapa cargando y no como un recuadro vacío. */
+          <div
+            className="flex h-full flex-col items-center justify-center gap-2 text-xs text-white/35"
+            style={{
+              backgroundImage:
+                "radial-gradient(circle at 50% 50%, rgba(217,70,239,0.10), transparent 60%), linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
+              backgroundSize: "100% 100%, 40px 40px, 40px 40px",
+            }}
+          >
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-fuchsia-500/15 animate-pulse">
+              <MapPin className="h-5 w-5 text-fuchsia-300" />
+            </span>
             Cargando mapa…
           </div>
         )}

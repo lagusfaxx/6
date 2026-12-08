@@ -38,6 +38,10 @@ export function loadAdsConfig() {
 }
 
 let providerLoaded = false;
+/* Si el script de ExoClick no carga (bloqueador de anuncios, red), los
+   espacios se rinden al tiro en vez de quedar 12 s como caja negra. */
+let providerFailed = false;
+const providerFailListeners = new Set<() => void>();
 function ensureProvider() {
   if (providerLoaded || typeof document === "undefined") return;
   providerLoaded = true;
@@ -45,6 +49,11 @@ function ensureProvider() {
   s.async = true;
   s.type = "application/javascript";
   s.src = PROVIDER_SRC;
+  s.onerror = () => {
+    providerFailed = true;
+    providerFailListeners.forEach((fn) => fn());
+    providerFailListeners.clear();
+  };
   document.body.appendChild(s);
 }
 
@@ -153,6 +162,12 @@ export default function AdSlot({ slot, width, height, fluid = false, className =
       return got;
     };
     if (check()) return;
+    if (providerFailed) {
+      setGaveUp(true);
+      return;
+    }
+    const onFail = () => setGaveUp(true);
+    providerFailListeners.add(onFail);
     const mo = new MutationObserver(() => {
       if (check()) mo.disconnect();
     });
@@ -162,6 +177,7 @@ export default function AdSlot({ slot, width, height, fluid = false, className =
       mo.disconnect();
     }, giveUpAfter * 1000);
     return () => {
+      providerFailListeners.delete(onFail);
       mo.disconnect();
       clearTimeout(t);
     };
@@ -202,7 +218,7 @@ export default function AdSlot({ slot, width, height, fluid = false, className =
         {fluid ? (
           <div
             ref={boxRef}
-            className="relative w-full overflow-hidden rounded-xl bg-black/40"
+            className={`relative w-full overflow-hidden rounded-xl bg-black/40 ${filled ? "" : "uzeed-ad-wait"}`}
             style={{ height: Math.round(height * scale) }}
           >
             <div
@@ -216,7 +232,7 @@ export default function AdSlot({ slot, width, height, fluid = false, className =
         ) : (
           <div
             ref={boxRef}
-            className="mx-auto flex max-w-full items-center justify-center overflow-hidden rounded-xl bg-black/40"
+            className={`mx-auto flex max-w-full items-center justify-center overflow-hidden rounded-xl bg-black/40 ${filled ? "" : "uzeed-ad-wait"}`}
             style={{ width, height }}
           >
             <div ref={adRef} className="flex items-center justify-center">

@@ -252,7 +252,7 @@ export default function PagoPage() {
       {cancelDone && (
         <div className="mb-4 rounded-2xl border border-amber-500/20 bg-amber-500/[0.06] p-4">
           <p className="text-sm text-amber-300">
-            {cancelMsg || "Suscripción cancelada. Mantendrás acceso hasta el fin del periodo actual."}
+            {cancelMsg || "Suscripción cancelada. Mantendrás acceso hasta el fin del período actual."}
           </p>
         </div>
       )}
@@ -305,10 +305,9 @@ export default function PagoPage() {
           {tab === "pac" && (
             <div className="rounded-3xl border border-white/[0.07] bg-white/[0.02] p-5 space-y-4">
               <div>
-                <h2 className="text-sm font-semibold mb-1">Pago Automatico con Cargo (PAC)</h2>
+                <h2 className="text-sm font-semibold mb-1">Pago automático con tarjeta (PAC)</h2>
                 <p className="text-xs text-white/50">
-                  Registra tu tarjeta y activa el cobro automatico mensual.
-                  Se cargara automaticamente cada mes sin que tengas que hacer nada.
+                  Registra tu tarjeta una vez y el plan se paga solo cada mes.
                 </p>
               </div>
 
@@ -338,7 +337,7 @@ export default function PagoPage() {
                 </div>
                 <div className="flex items-center gap-2 text-xs text-fuchsia-300">
                   <Shield className="h-3.5 w-3.5 shrink-0" />
-                  Pago seguro via Flow.cl
+                  Pago seguro vía Flow.cl
                 </div>
               </div>
 
@@ -362,7 +361,7 @@ export default function PagoPage() {
                       ? sub?.needsTrialChoice
                         ? `Registrar tarjeta y tener ${cardBonusDays} días gratis`
                         : `Registrar tarjeta (+${cardBonusDays} días gratis)`
-                      : `Registrar tarjeta y activar PAC — $${priceText}/mes`}
+                      : `Activar por $${priceText} al mes`}
                   </>
                 )}
               </button>

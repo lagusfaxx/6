@@ -142,7 +142,11 @@ export default function HotPromo({
   }, [near, hidden, isHome]);
 
   if (hidden) return null;
-  if (!albums || albums.length === 0) return <div ref={sentinel} aria-hidden className={className} />;
+  /* En el listado el marcador va a fila completa: como celda suelta de la
+     grilla dejaba un hueco del tamaño de una tarjeta mientras cargaba (o
+     para siempre si no había fotos). */
+  if (!albums || albums.length === 0)
+    return <div ref={sentinel} aria-hidden className={`${isHome ? "" : "col-span-full -mt-3 h-0"} ${className ?? ""}`} />;
 
   /* ── Listado: corte igual a "También te puede interesar". Sólo fotos
        (tarjetas verticales como los perfiles), priorizando chilenas. Las

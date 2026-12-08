@@ -127,7 +127,7 @@ export default function Footer() {
       </div>
 
       <div className="w-full border-t border-white/5 mt-10 py-6 text-center">
-        <p className="text-[10px] text-gray-700 tracking-widest uppercase leading-relaxed px-4 max-w-6xl mx-auto">
+        <p className="mx-auto max-w-3xl px-4 text-[11px] leading-relaxed text-white/30">
           UZEED es la plataforma líder de escorts y acompañantes verificadas en Chile. Perfiles con fotos reales y contacto directo en Santiago, Viña del Mar, Concepción y todo el país. Masajistas eróticas, moteles y sex shops. Solo mayores de 18 años.
         </p>
       </div>

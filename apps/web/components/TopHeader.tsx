@@ -233,8 +233,20 @@ export default function TopHeader() {
       ? locationFilter.state.selectedCity.name
       : "Mi ubicación";
 
+  /* Query actual, para saber si se está en "Despedidas" (/escorts?serviceTags=…)
+     o en "Escorts" a secas. Se lee de window y no con useSearchParams: ese
+     hook obliga a dibujar el encabezado sólo en el navegador. */
+  const [urlSearch, setUrlSearch] = useState("");
+  useEffect(() => {
+    const sync = () => setUrlSearch(window.location.search);
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, [pathname]);
+
   const handleCategoryClick = (route: string) => {
     router.push(route);
+    setUrlSearch(route.includes("?") ? route.slice(route.indexOf("?")) : "");
     setHamburgerOpen(false);
   };
 
@@ -243,9 +255,21 @@ export default function TopHeader() {
     setHamburgerOpen(false);
   };
 
+  /* Antes "Despedidas" (/escorts?serviceTags=despedidas) quedaba marcada en
+     todo /escorts, junto con "Escorts". Ahora la que lleva query sólo se marca
+     con esa query, y en ese caso "Escorts" se apaga. */
+  const queryRouteActive = (route: string) => {
+    const [base, query] = route.split("?");
+    if (!query || pathname !== base) return false;
+    const want = new URLSearchParams(query);
+    const have = new URLSearchParams(urlSearch);
+    return Array.from(want.entries()).every(([k, v]) => have.getAll(k).includes(v));
+  };
   const isCategoryActive = (route: string) => {
+    if (route.includes("?")) return queryRouteActive(route);
     const base = route.split("?")[0];
-    return pathname.startsWith(base);
+    if (!pathname.startsWith(base)) return false;
+    return !MEGA_MENU.some((it) => it.route.includes("?") && it.route.startsWith(base) && queryRouteActive(it.route));
   };
 
   return (

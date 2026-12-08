@@ -1402,3 +1402,18 @@ html.discreet .animate-ping {
 html.age-ok #age-gate {
   display: none;
 }
+
+/* Espacio de publicidad esperando el anuncio: un brillo que pasa en vez de
+   una caja negra quieta, para que se lea como "cargando" y no como roto. */
+.uzeed-ad-wait {
+  background-image: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.05) 50%, transparent 70%);
+  background-size: 200% 100%;
+  animation: uzeed-ad-wait 1.6s linear infinite;
+}
+@keyframes uzeed-ad-wait {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .uzeed-ad-wait { animation: none; }
+}

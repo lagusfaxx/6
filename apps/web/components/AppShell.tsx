@@ -107,7 +107,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     /* Landings para dueños de moteles: la flecha flotante tapaba la etiqueta. */
     ["/publicar-motel", "/reservas-online-motel", "/publicidad-para-moteles", "/publicidad"].includes(pathname) ||
     /* Publicidad: crear y panel traen su propio enlace para volver. */
-    pathname.startsWith("/publicidad/");
+    pathname.startsWith("/publicidad/") ||
+    /* /pago trae su propio "Volver a mi cuenta". */
+    pathname === "/pago" ||
+    pathname.startsWith("/pago/");
+
+  /* Fichas con foto grande arriba: ahí la flecha flota sobre la foto, como en
+     cualquier app. En el resto de las páginas flotando tapaba la primera letra
+     del título ("Membresía", "Foro", "Volver a mi cuenta"), así que va en su
+     propia fila arriba del contenido. */
+  const hasProfileContactBar = /^\/(escort|masajista|profesional)\/[^/]+/.test(pathname);
+  const floatsBackOverHero = /^\/(escort|masajista|profesional|establecimiento|sexshop|tienda)\/[^/]+/.test(pathname);
+  const showBack = !isHome && !isCercaRoute && !isChatThreadRoute && !hasOwnBackButton;
 
   // Dashboard routes: hide main header/nav so the Creator Studio has its own layout
   const isDashboardRoute = pathname.startsWith("/dashboard");
@@ -268,9 +279,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             {deferredReady && <PushNotificationsManager />}
             {deferredReady && <PresenceHeartbeat />}
             {/* La conversación y las secciones tienen su propia flecha. */}
-            {!isHome && !isCercaRoute && !isChatThreadRoute && !hasOwnBackButton && (
-              <BackButton />
-            )}
+            {showBack && floatsBackOverHero && <BackButton />}
             {/* Reduced pt since we removed the category chips row from mobile header */}
             <main
               className={
@@ -286,9 +295,21 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               {/* La ficha a medias ya no esconde el perfil, pero sí lo deja
                   fuera de filtros y búsquedas: esto lo recuerda. */}
               {!isCercaRoute && !isChatThreadRoute && <ProfileVisibilityReminder />}
+              {showBack && !floatsBackOverHero && (
+                <div className="mx-auto mb-2 w-full max-w-6xl pt-1">
+                  <BackButton inline />
+                </div>
+              )}
               {children}
             </main>
-            {!isCercaRoute && !isChatThreadRoute && <Footer />}
+            {/* En la ficha, el hueco para la barra fija de contacto (móvil) va
+                al final de la página: antes estaba dentro de la ficha y dejaba
+                un espacio vacío grande antes de "Más escorts en la zona". */}
+            {!isCercaRoute && !isChatThreadRoute && (
+              <div className={hasProfileContactBar ? "pb-32 md:pb-0" : undefined}>
+                <Footer />
+              </div>
+            )}
           </div>
           {trialNudge}
         </div>

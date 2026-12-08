@@ -557,6 +557,12 @@ export default function DirectoryPage({
     );
   }, [results, search]);
 
+  /* La categoría de relleno ("También te puede interesar") viene al final. */
+  const [primaryResults, secondaryResults] = useMemo(() => {
+    const cut = displayed.findIndex((r) => r.secondaryCategory);
+    return cut < 0 ? [displayed, []] : [displayed.slice(0, cut), displayed.slice(cut)];
+  }, [displayed]);
+
   /* ── toggle helpers ── */
   function toggleProfileTag(t: string) {
     setProfileTagsFilter((prev) =>
@@ -620,6 +626,23 @@ export default function DirectoryPage({
     setGenderFilter(lockedGender ?? defaultGender ?? "");
   };
 
+  const sortSelect = (
+    <>
+      <select
+        value={sort}
+        onChange={(e) => setSort(e.target.value as typeof sort)}
+        aria-label="Ordenar"
+        className="h-9 rounded-xl bg-white/5 border border-white/10 px-3 text-sm text-white appearance-none pr-7 focus:outline-none focus:border-fuchsia-500/50 cursor-pointer"
+      >
+        <option value="featured">Destacadas</option>
+        <option value="near">Más cercanas</option>
+        <option value="new">Nuevas</option>
+        <option value="availableNow">Disponibles</option>
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/40" />
+    </>
+  );
+
   return (
     <div className="-mx-4 -mt-4 min-h-screen text-white">
       {/* ── Sticky header ── */}
@@ -643,13 +666,13 @@ export default function DirectoryPage({
                 </span>
               )}
               {!loading && (
-                <span className="text-[11px] text-white/30">· {total} resultado{total !== 1 ? "s" : ""}</span>
+                <span className="whitespace-nowrap text-[11px] text-white/30">· {total} resultado{total !== 1 ? "s" : ""}</span>
               )}
             </div>
           </div>
 
           {/* Search */}
-          <div className="relative hidden sm:flex items-center">
+          <div className="relative hidden lg:flex items-center">
             <Search className="absolute left-3 h-4 w-4 text-white/30" />
             <input
               value={search}
@@ -659,20 +682,9 @@ export default function DirectoryPage({
             />
           </div>
 
-          {/* Sort */}
-          <div className="relative">
-            <select
-              value={sort}
-              onChange={(e) => setSort(e.target.value as typeof sort)}
-              className="h-9 rounded-xl bg-white/5 border border-white/10 px-3 text-sm text-white appearance-none pr-7 focus:outline-none focus:border-fuchsia-500/50 cursor-pointer"
-            >
-              <option value="featured">Destacadas</option>
-              <option value="near">Más cercanas</option>
-              <option value="new">Nuevas</option>
-              <option value="availableNow">Disponibles</option>
-            </select>
-            <ChevronDown className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/40" />
-          </div>
+          {/* Sort. En el teléfono baja a la fila del buscador: acá le
+              quitaba espacio al título y quedaba "Escorts en S…". */}
+          <div className="relative hidden lg:block">{sortSelect}</div>
 
           {/* Map toggle — sólo donde la sección tiene mapa */}
           {withMap && (
@@ -719,8 +731,9 @@ export default function DirectoryPage({
             hideSecondRow ? "pointer-events-none opacity-0" : "pointer-events-auto opacity-100"
           }`}
         >
-        <div className="max-w-7xl mx-auto px-4 pb-3 space-y-2 sm:flex sm:items-center sm:gap-2 sm:space-y-0">
-          <div className="relative flex w-full items-center sm:hidden">
+        <div className="max-w-7xl mx-auto px-4 pb-3 space-y-2 lg:flex lg:items-center lg:gap-2 lg:space-y-0">
+          <div className="flex w-full items-center gap-2 lg:hidden">
+          <div className="relative flex min-w-0 flex-1 items-center">
             <Search className="absolute left-3 h-4 w-4 text-white/30" />
             <input
               value={search}
@@ -731,6 +744,8 @@ export default function DirectoryPage({
               className="h-9 w-full rounded-xl border border-white/10 bg-white/5 pl-9 pr-3 text-sm text-white placeholder-white/30 focus:border-fuchsia-500/50 focus:outline-none"
             />
           </div>
+          <div className="relative shrink-0">{sortSelect}</div>
+          </div>
           {/* En el teléfono ocupa su propia línea: compartiéndola con los chips
               los tres botones se apretaban hasta quedar montados unos sobre
               otros y con el texto cortado. */}
@@ -738,7 +753,7 @@ export default function DirectoryPage({
           <div
             role="group"
             aria-label="Género"
-            className="flex w-full gap-1.5 sm:min-w-0 sm:max-w-md sm:flex-1"
+            className="flex w-full gap-1.5 sm:max-w-md lg:min-w-0 lg:flex-1"
           >
             {GENDER_OPTIONS.map((g) => {
               const active = genderFilter === g.value;
@@ -760,7 +775,7 @@ export default function DirectoryPage({
             })}
           </div>
           )}
-          <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:shrink-0 sm:overflow-visible sm:px-0">
+          <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 lg:mx-0 lg:shrink-0 lg:overflow-visible lg:px-0">
             <button
               type="button"
               onClick={() => setAvailableNow((v) => !v)}
@@ -906,38 +921,53 @@ export default function DirectoryPage({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-            {displayed.map((p, i) => (
-              <Fragment key={p.id}>
-                {/* Separador antes de la primera de la categoría de relleno. */}
-                {p.secondaryCategory && !displayed[i - 1]?.secondaryCategory && (
-                  <div className="col-span-full mt-4 flex items-baseline justify-between gap-3 border-t border-white/10 pt-5">
-                    <h2 className="text-base font-bold text-white/80">
-                      {alsoCategoryTitle || "También te puede interesar"}
-                    </h2>
-                    {/* Enlace interno a la sección propia: le pasa relevancia
-                        a /masajistas en vez de competir con ella. */}
-                    {alsoCategoryHref && (
-                      <Link href={alsoCategoryHref} className="text-sm text-fuchsia-400 hover:text-fuchsia-300">
-                        Ver todas
-                      </Link>
-                    )}
+          /* La publicidad y la promo de Hot ocupan la fila completa; con
+             grid-flow-dense las tarjetas siguientes rellenan el hueco que
+             antes quedaba delante (1 o 2 tarjetas en 3, 4 y 5 columnas).
+             La categoría de relleno va en su propia grilla para que sus
+             tarjetas no suban a mezclarse con las de arriba. */
+          <>
+            {[primaryResults, secondaryResults].map((list, part) =>
+              list.length === 0 ? null : (
+                <Fragment key={part}>
+                  {part === 1 && (
+                    <div className="mt-8 mb-3 flex items-baseline justify-between gap-3 border-t border-white/10 pt-5">
+                      <h2 className="text-base font-bold text-white/80">
+                        {alsoCategoryTitle || "También te puede interesar"}
+                      </h2>
+                      {/* Enlace interno a la sección propia: le pasa relevancia
+                          a /masajistas en vez de competir con ella. */}
+                      {alsoCategoryHref && (
+                        <Link href={alsoCategoryHref} className="text-sm text-fuchsia-400 hover:text-fuchsia-300">
+                          Ver todas
+                        </Link>
+                      )}
+                    </div>
+                  )}
+                  <div className="grid grid-flow-dense grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+                    {list.map((p, j) => {
+                      const i = part === 0 ? j : primaryResults.length + j;
+                      return (
+                        <Fragment key={p.id}>
+                          <ProfileCard p={p} entityType={entityType} categorySlug={categorySlug} onOpenModal={setPreviewProfile} />
+                          {/* Publicidad: fila completa tras el perfil 8 y cada 16, máx. 6.
+                              Arriba quedan las Destacadas y Subir al top, que pagan. */}
+                          {entityType === "professional" && listingAdAfter(i) && j < list.length - 1 && (
+                            <AdSlot slot="listing" width={300} height={250} fluid className="col-span-full my-2" />
+                          )}
+                          {/* UZEED Hot: una vez, tras el perfil 12. No en listados de
+                              hombres (Hot es contenido hetero). */}
+                          {entityType === "professional" && i === HOT_PROMO_AFTER && j < list.length - 1 && genderFilter !== "MALE" && (
+                            <HotPromo variant="listing" />
+                          )}
+                        </Fragment>
+                      );
+                    })}
                   </div>
-                )}
-                <ProfileCard p={p} entityType={entityType} categorySlug={categorySlug} onOpenModal={setPreviewProfile} />
-                {/* Publicidad: fila completa tras el perfil 8 y cada 16, máx. 6.
-                    Arriba quedan las Destacadas y Subir al top, que pagan. */}
-                {entityType === "professional" && listingAdAfter(i) && i < displayed.length - 1 && (
-                  <AdSlot slot="listing" width={300} height={250} fluid className="col-span-full my-2" />
-                )}
-                {/* UZEED Hot: una vez, tras el perfil 12. No en listados de
-                    hombres (Hot es contenido hetero). */}
-                {entityType === "professional" && i === HOT_PROMO_AFTER && i < displayed.length - 1 && genderFilter !== "MALE" && (
-                  <HotPromo variant="listing" />
-                )}
-              </Fragment>
-            ))}
-          </div>
+                </Fragment>
+              ),
+            )}
+          </>
         )}
         {!loading && hasMore && displayed.length > 0 && (
           <div ref={sentinelRef} className="mt-6 flex justify-center">
