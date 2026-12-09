@@ -108,7 +108,18 @@ export async function tubeServerFetch<T>(path: string, revalidate = 300): Promis
       headers: { Accept: "application/json" },
     });
     if (!res.ok) return null;
-    return (await res.json()) as T;
+    const data = (await res.json()) as T;
+    /* Un listado vacío casi siempre es un proveedor caído un rato: no se
+       muestra durante todo el revalidate, se vuelve a pedir sin caché. */
+    const videos = (data as { videos?: unknown[] } | null)?.videos;
+    if (Array.isArray(videos) && videos.length === 0) {
+      const fresh = await fetch(`${serverApiBase()}${path}`, {
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      }).catch(() => null);
+      if (fresh?.ok) return (await fresh.json()) as T;
+    }
+    return data;
   } catch {
     return null;
   }
