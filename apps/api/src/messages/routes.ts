@@ -200,6 +200,14 @@ messagesRouter.get("/messages/:userId", requireAuth, asyncHandler(async (req, re
 /* Bloquear: ninguna de las dos personas puede volver a escribirle a la otra
    (quien bloquea puede desbloquear). Con report=true también avisa al equipo. */
 const REPORT_REASONS = new Set(["FOTOS_NO_PEDIDAS", "ACOSO", "ESTAFA", "PERFIL_FALSO", "SPAM", "OTRO"]);
+const REPORT_REASON_LABEL: Record<string, string> = {
+  FOTOS_NO_PEDIDAS: "fotos no pedidas",
+  ACOSO: "acoso",
+  ESTAFA: "estafa",
+  PERFIL_FALSO: "perfil falso",
+  SPAM: "spam",
+  OTRO: "otro motivo",
+};
 
 messagesRouter.post("/messages/:userId/block", requireAuth, asyncHandler(async (req, res) => {
   const me = req.session.userId;
@@ -220,7 +228,7 @@ messagesRouter.post("/messages/:userId/block", requireAuth, asyncHandler(async (
       type: "content_reported",
       contentType: "message",
       targetId: other,
-      user: `@${reporter?.username ?? "?"} reportó a @${target.username} (${reason})`,
+      user: `@${reporter?.username ?? "?"} reportó a @${target.username} por ${REPORT_REASON_LABEL[reason ?? "OTRO"] ?? "otro motivo"}`,
     }).catch(() => {});
   }
   return res.json({ ok: true, iBlocked: true });
