@@ -17,6 +17,8 @@ import { expiredGreyWhere, userHasActivePlan, userInExpiredGrey, withActivePlan 
 import { boostRank, getActiveBoostSets, spotlightEndsAt } from "../lib/promo";
 import { CONTENT_CATEGORY, contentCreatorWhere, notContentOnlyWhere } from "../lib/serviceCategories";
 import { sellableProductWhere } from "../market/review";
+import { createHash } from "node:crypto";
+import { BOT_UA_PATTERN } from "../lib/statsFilters";
 
 function boostLabel(id: string, sets: { bump: Set<string>; spotlight: Set<string> }) {
   const r = boostRank(id, sets);
@@ -1773,6 +1775,24 @@ directoryRouter.get(
     const hasOrigin = lat != null && lng != null;
     const bandRank = (distance: number | null) =>
       expand && hasOrigin ? (distance != null && distance <= radiusKm ? 0 : 1) : 0;
+    /* Rotación del orden destacado: entre perfiles del mismo plan, el orden
+       cambia cada 2 horas en vez de premiar siempre a las de más visitas
+       acumuladas (eso dejaba a las mismas arriba y a las de abajo casi sin
+       contactos). Es el mismo para todos dentro de la franja, así la
+       paginación no repite ni salta perfiles. Los bots (Google incluido)
+       siguen viendo el orden de siempre, para no mover nada del SEO. */
+    const ua = String(req.headers["user-agent"] || "");
+    const rotate = sort === "featured" && !!ua && !new RegExp(BOT_UA_PATTERN, "i").test(ua);
+    const slot = Math.floor(Date.now() / (2 * 60 * 60 * 1000));
+    const rotKeyCache = new Map<string, string>();
+    const rotKey = (id: string) => {
+      let k = rotKeyCache.get(id);
+      if (!k) {
+        k = createHash("md5").update(`${slot}:${id}`).digest("hex");
+        rotKeyCache.set(id, k);
+      }
+      return k;
+    };
     const sorted = [...filtered].sort((a, b) => {
       // La categoría de relleno va siempre después de toda la principal.
       const catCmp = Number(a.secondaryCategory) - Number(b.secondaryCategory);
@@ -1813,6 +1833,11 @@ directoryRouter.get(
       const lvlCmp =
         (LEVEL_ORDER[a.userLevel] ?? 3) - (LEVEL_ORDER[b.userLevel] ?? 3);
       if (lvlCmp !== 0) return lvlCmp;
+      if (rotate) {
+        const ka = rotKey(a.id);
+        const kb = rotKey(b.id);
+        return ka < kb ? -1 : ka > kb ? 1 : 0;
+      }
       if (a.availableNow !== b.availableNow)
         return Number(b.availableNow) - Number(a.availableNow);
       return (b.profileViews ?? 0) - (a.profileViews ?? 0);
