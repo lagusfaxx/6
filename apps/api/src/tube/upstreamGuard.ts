@@ -5,7 +5,8 @@
  * los videos caen al proveedor de respaldo y los bloques de fotos se ocultan.
  */
 
-const PAUSE_MS = 30 * 60 * 1000;
+// 10 min: con 30, un 503 aislado dejaba al proveedor fuera media hora.
+const PAUSE_MS = 10 * 60 * 1000;
 const pausedUntil = new Map<string, number>();
 
 export function providerKey(url: string): string {
@@ -30,7 +31,7 @@ export function noteUpstreamStatus(key: string, status: number) {
   if (status !== 403 && status !== 429 && status !== 503) return;
   const already = (pausedUntil.get(key) || 0) > Date.now();
   pausedUntil.set(key, Date.now() + PAUSE_MS);
-  if (!already) console.warn(`[tube] ${key} respondió ${status}: en pausa 30 min (se usa el respaldo).`);
+  if (!already) console.warn(`[tube] ${key} respondió ${status}: en pausa 10 min (se usa el respaldo).`);
 }
 
 export function upstreamPauseStatus(): Record<string, string | null> {

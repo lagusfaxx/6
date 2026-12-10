@@ -271,10 +271,26 @@ const DETAIL_TTL_MS = 24 * 60 * 60 * 1000;
 const CACHE_MAX = 3000;
 const cache = new Map<string, { at: number; ttl: number; value: unknown }>();
 
+/* Si el proveedor falla o está en pausa (403/503 al servidor), se sirve la
+   última respuesta buena aunque esté vencida, hasta 3 días. Antes, con los dos
+   proveedores en pausa a la vez, /videos quedaba vacía. */
+const STALE_MAX_MS = 3 * 24 * 60 * 60 * 1000;
+
 async function cached<T>(key: string, load: () => Promise<T>, ttl = CACHE_TTL_MS): Promise<T> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < hit.ttl) return hit.value as T;
-  const value = await load();
+  let value: T;
+  try {
+    value = await load();
+  } catch (err) {
+    const usable = hit && Date.now() - hit.at < STALE_MAX_MS && !(Array.isArray(hit.value) && hit.value.length === 0);
+    if (usable) return hit.value as T;
+    throw err;
+  }
+  // Una respuesta vacía no pisa una buena anterior.
+  if (Array.isArray(value) && value.length === 0 && hit && Array.isArray(hit.value) && hit.value.length && Date.now() - hit.at < STALE_MAX_MS) {
+    return hit.value as T;
+  }
   if (cache.size >= CACHE_MAX) {
     const oldest = cache.keys().next().value;
     if (oldest) cache.delete(oldest);
