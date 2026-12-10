@@ -14,7 +14,8 @@
  * Con 60 o más el perfil se MARCA como sospechoso: sigue publicado, pero
  * avisa a los admins y aparece en /admin/riesgo con el motivo y las cuentas
  * vinculadas. Nada se oculta solo: RETENER (ocultarlo, pedirle verificación
- * facial y mandarle el correo) lo decide el equipo con `holdAccount`.
+ * facial y mandarle el correo y el enlace por WhatsApp) lo decide el equipo
+ * con `holdAccount`.
  * Se libera cuando pasa la verificación facial o el equipo lo aprueba.
  *
  * La IP nunca se guarda: sólo un HMAC con la clave de sesión del servidor.
@@ -29,6 +30,8 @@ import { prisma } from "../db";
 import { config } from "../config";
 import { emitAdminEvent } from "../lib/adminEvents";
 import { sendAccountHoldEmail } from "../lib/notificationEmail";
+import { isWhatsAppConfigured, logDelivery, normalizePhoneForWhatsApp, sendWhatsAppNotification } from "../notifications/whatsapp";
+import { createFaceVerificationLink } from "../verification/faceVerification";
 
 /** Desde este puntaje el perfil se marca como sospechoso (aviso al equipo, no se oculta). */
 export const RISK_FLAG_SCORE = 60;
@@ -538,8 +541,44 @@ export async function notifyAccountHeld(userId: string): Promise<void> {
         },
       })
       .catch(() => {});
+    await sendHoldVerificationWhatsApp(userId);
   } catch (err) {
     console.error("[risk] notify hold failed", { userId, error: (err as Error)?.message || err });
+  }
+}
+
+/**
+ * Al retener una cuenta le llega por WhatsApp su enlace de verificación
+ * facial, sin esperar a que alguien del equipo lo mande a mano. Va por la
+ * plantilla aprobada (la Cloud API no deja mandar texto libre a un número que
+ * no escribió antes). Si no tiene teléfono o falla, queda como antes: el
+ * equipo lo manda desde Verificación o ella lo pide en /cuenta/verificar.
+ */
+async function sendHoldVerificationWhatsApp(userId: string): Promise<void> {
+  if (!isWhatsAppConfigured()) return;
+  const u = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { phone: true, displayName: true, username: true, profileType: true },
+  });
+  const to = normalizePhoneForWhatsApp(u?.phone);
+  if (!u || !to || !(RISK_PROFILE_TYPES as readonly string[]).includes(String(u.profileType))) return;
+
+  const { created, url } = await createFaceVerificationLink(userId, null);
+  // Corto a propósito: el texto de la plantilla se corta en 200 caracteres y
+  // el enlace (~75) no puede quedar a medias.
+  const long = `tu perfil está en revisión. Verifícalo con 3 fotos de tu cara (menos de 1 minuto) aquí: ${url} (es personal, vence en 48 h)`;
+  const info = long.length <= 200 ? long : `tu perfil está en revisión. Verifícalo con 3 fotos de tu cara aquí: ${url}`;
+  const result = await sendWhatsAppNotification(u.phone!, u.displayName || u.username, info).catch((err: any) => ({
+    ok: false as const,
+    error: String(err?.message || err),
+  }));
+  await logDelivery(prisma as any, { userId, channel: "WHATSAPP", type: "FACE_VERIFICATION_LINK", result });
+  if (result.ok) {
+    await prisma.faceVerification
+      .update({ where: { id: created.id }, data: { sentAt: new Date(), sentTo: to } })
+      .catch(() => {});
+  } else {
+    console.error("[risk] verification whatsapp failed", { userId, error: result.error });
   }
 }
 
