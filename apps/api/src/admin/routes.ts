@@ -2727,3 +2727,78 @@ adminRouter.get(
     });
   }),
 );
+
+/* Reportes del chat (bloquear + reportar) con quién reportó a quién, el
+   motivo y el historial de la persona reportada. Antes la pantalla de
+   moderación sólo mostraba "Se reportó contenido" sin ningún dato. */
+adminRouter.get(
+  "/moderation/reports",
+  asyncHandler(async (_req, res) => {
+    const userSelect = {
+      id: true,
+      username: true,
+      displayName: true,
+      profileType: true,
+      isActive: true,
+      avatarUrl: true,
+      createdAt: true,
+    } as const;
+    const rows = await prisma.userBlock.findMany({
+      where: { reported: true },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: {
+        id: true,
+        reason: true,
+        createdAt: true,
+        blocker: { select: userSelect },
+        blocked: { select: userSelect },
+      },
+    });
+    const targetIds = [...new Set(rows.map((r) => r.blocked.id))];
+    const [reportCounts, blockCounts, writtenTo] = await Promise.all([
+      prisma.userBlock.groupBy({ by: ["blockedId"], where: { blockedId: { in: targetIds }, reported: true }, _count: { _all: true } }),
+      prisma.userBlock.groupBy({ by: ["blockedId"], where: { blockedId: { in: targetIds } }, _count: { _all: true } }),
+      targetIds.length
+        ? prisma.$queryRaw<{ id: string; n: bigint }[]>`
+            SELECT "fromId"::text AS id, COUNT(DISTINCT "toId")::bigint AS n
+            FROM "Message"
+            WHERE "fromId"::text = ANY(${targetIds}::text[])
+            GROUP BY "fromId"`.catch(() => [] as { id: string; n: bigint }[])
+        : Promise.resolve([] as { id: string; n: bigint }[]),
+    ]);
+    const reportsOf = new Map(reportCounts.map((r) => [r.blockedId, r._count._all]));
+    const blocksOf = new Map(blockCounts.map((r) => [r.blockedId, r._count._all]));
+    const wroteTo = new Map(writtenTo.map((r) => [r.id, Number(r.n)]));
+    const pair = rows.map((r) => [r.blocker.id, r.blocked.id] as const);
+    const msgCounts = pair.length
+      ? await prisma.$queryRaw<{ a: string; b: string; n: bigint }[]>`
+          SELECT "fromId"::text AS a, "toId"::text AS b, COUNT(*)::bigint AS n
+          FROM "Message"
+          WHERE ("fromId"::text, "toId"::text) IN (${Prisma.join(
+            pair.flatMap(([x, y]) => [Prisma.sql`(${x}, ${y})`, Prisma.sql`(${y}, ${x})`]),
+          )})
+          GROUP BY 1, 2`.catch(() => [] as { a: string; b: string; n: bigint }[])
+      : [];
+    const msgs = new Map(msgCounts.map((m) => [`${m.a}>${m.b}`, Number(m.n)]));
+
+    res.json({
+      reports: rows.map((r) => ({
+        id: r.id,
+        reason: r.reason || "OTRO",
+        createdAt: r.createdAt.toISOString(),
+        reporter: r.blocker,
+        reported: {
+          ...r.blocked,
+          timesReported: reportsOf.get(r.blocked.id) ?? 0,
+          timesBlocked: blocksOf.get(r.blocked.id) ?? 0,
+          peopleWrittenTo: wroteTo.get(r.blocked.id) ?? 0,
+        },
+        messages: {
+          fromReported: msgs.get(`${r.blocked.id}>${r.blocker.id}`) ?? 0,
+          fromReporter: msgs.get(`${r.blocker.id}>${r.blocked.id}`) ?? 0,
+        },
+      })),
+    });
+  }),
+);

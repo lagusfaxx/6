@@ -110,7 +110,8 @@ export async function emitAdminEvent(input: AdminEventInput) {
     contentType: input.contentType,
     targetId: input.targetId,
     title: meta.title,
-    body: meta.body,
+    // Un reporte sin el detalle no sirve: el aviso dice quién reportó a quién y por qué.
+    body: input.type === "content_reported" && input.user ? input.user : meta.body,
     url: meta.url,
     timestamp: Date.now(),
   };
@@ -131,7 +132,7 @@ export async function emitAdminEvent(input: AdminEventInput) {
 
   await sendPushToUsers(prisma as any, adminIds, {
     title: meta.title,
-    body: meta.body,
+    body: payload.body,
     data: payload,
     tag: `admin-${input.type}-${Date.now()}`,
   }).catch((err) => {
