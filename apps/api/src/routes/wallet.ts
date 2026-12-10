@@ -49,12 +49,19 @@ const withdrawLimiter = rateLimit({
 });
 
 /* ── Helper: get or create wallet ── */
+// La web pide /wallet y /wallet/transactions a la vez: con una cuenta sin
+// billetera, los dos upsert intentaban crearla y el segundo chocaba con el
+// índice único de userId (P2002, unhandledRejection y la petición colgada).
+// Si otra petición la creó primero, se usa esa.
 async function getOrCreateWallet(userId: string) {
-  return prisma.wallet.upsert({
-    where: { userId },
-    create: { userId },
-    update: {},
-  });
+  const existing = await prisma.wallet.findUnique({ where: { userId } });
+  if (existing) return existing;
+  try {
+    return await prisma.wallet.create({ data: { userId } });
+  } catch (err: any) {
+    if (err?.code === "P2002") return prisma.wallet.findUniqueOrThrow({ where: { userId } });
+    throw err;
+  }
 }
 
 /* ── Helper: get token rate (CLP per token) ── */
