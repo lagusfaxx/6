@@ -1782,7 +1782,10 @@ directoryRouter.get(
        paginación no repite ni salta perfiles. Los bots (Google incluido)
        siguen viendo el orden de siempre, para no mover nada del SEO. */
     const ua = String(req.headers["user-agent"] || "");
-    const rotate = sort === "featured" && !!ua && !new RegExp(BOT_UA_PATTERN, "i").test(ua);
+    // Sólo navegadores: el render del servidor de la web pide como "node"
+    // (fetch de Node) y eso no es bot para BOT_UA_PATTERN, así que antes
+    // también rotaba lo que ve Google. Sin "Mozilla" no se rota.
+    const rotate = sort === "featured" && /mozilla/i.test(ua) && !new RegExp(BOT_UA_PATTERN, "i").test(ua);
     const slot = Math.floor(Date.now() / (2 * 60 * 60 * 1000));
     const rotKeyCache = new Map<string, string>();
     const rotKey = (id: string) => {

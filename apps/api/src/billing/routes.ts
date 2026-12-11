@@ -49,6 +49,18 @@ const BILLING_DISABLED = {
 };
 
 // Public payment status by intent reference (used by /pago/exitoso after Flow return)
+/**
+ * Intentos de pago con tarjeta (PAC). El PAC no crea PaymentIntent hasta que
+ * Flow cobra, así que sin esto no se sabía quién lo intentó y se arrepintió.
+ * Va en UserAction ("billing_pac_attempt") con el paso en metadata; nunca
+ * rompe el flujo de pago.
+ */
+async function logPacAttempt(userId: string, step: string, extra: Record<string, unknown> = {}) {
+  await prisma.userAction
+    .create({ data: { action: "billing_pac_attempt", userId, metadata: { step, ...extra } as any } })
+    .catch((err: any) => console.error("[billing] pac attempt log failed", err?.message || err));
+}
+
 billingRouter.get("/billing/status", asyncHandler(async (req, res) => {
   const ref = String(req.query.ref || "").trim();
   if (!ref) {
@@ -636,6 +648,8 @@ billingRouter.post("/billing/subscription/register-card", requireAuth, asyncHand
     return res.status(503).json({ error: "PAYMENT_UNAVAILABLE", message: "El pago con Flow no está configurado" });
   }
 
+  await logPacAttempt(userId, "register_card");
+
   const name = (user.displayName || user.username || "").trim();
   const email = (user.email || "").trim().toLowerCase();
   if (!email || !name) {
@@ -706,6 +720,7 @@ billingRouter.get("/billing/subscription/register-status", requireAuth, asyncHan
   const statusNum = Number(rawStatus.status);
   // status: 0=pending, 1=registered, 2=rejected
   const registered = statusNum === 1;
+  if (req.session.userId) await logPacAttempt(req.session.userId, "card_status", { status: statusNum, registered });
 
   // Save card info to user when card is registered (may fail if migration hasn't run)
   if (registered && (rawStatus.creditCardType || rawStatus.last4CardDigits)) {
@@ -916,6 +931,7 @@ billingRouter.post("/billing/subscription/start", requireAuth, asyncHandler(asyn
     console.log("[billing] Flow PAC subscription created — waiting for webhook confirmation", { userId, subscriptionId: subscription.subscriptionId, flowSubStatus });
   }
 
+  await logPacAttempt(userId, "subscription_created", { flowSubStatus: String(flowSubStatus ?? "") });
   return res.json({ subscriptionId: subscription.subscriptionId, subscription, trialDays, bonusDays });
 }));
 

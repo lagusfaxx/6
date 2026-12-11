@@ -67,7 +67,7 @@ export const ESCORT_LANDINGS: EscortLanding[] = [
       {
         question: "¿Cuánto cuesta publicar mi perfil en UZEED?",
         answer:
-          "Nada. La membresía está gratis por la promoción de lanzamiento: publicas tu perfil, usas el feed y recibes contactos sin pagar. No pedimos tarjeta y no hay cobros automáticos.",
+          "Partes con una prueba gratis de {prueba}: publicas tu perfil, usas el feed y recibes contactos sin pagar. Después la membresía cuesta {precio} y la activas tú cuando quieras (tarjeta, Flow o transferencia). No pedimos tarjeta para la prueba.",
       },
       {
         question: "¿Necesito agencia o representante para publicar?",
@@ -189,7 +189,7 @@ export const ESCORT_LANDINGS: EscortLanding[] = [
       {
         question: "¿Cuánto me quedo de cada venta?",
         answer:
-          "Casi todo. UZEED cobra la comisión más baja del mercado chileno y durante la promoción de lanzamiento la membresía mensual es gratis, así que no hay costo fijo que descontar.",
+          "Casi todo. UZEED cobra la comisión más baja del mercado chileno. Partes con una prueba gratis de {prueba}; después la membresía cuesta {precio}.",
       },
       {
         question: "¿En qué moneda recibo los pagos?",
@@ -251,7 +251,7 @@ export const ESCORT_LANDINGS: EscortLanding[] = [
       {
         question: "¿Publicar el anuncio cuesta algo?",
         answer:
-          "No. Durante la promoción de lanzamiento publicar es gratis: no pedimos tarjeta, no hay prueba limitada y no hay cobros automáticos después.",
+          "Publicar es gratis durante la prueba: {prueba}. Después el plan cuesta {precio} y lo activas tú (tarjeta, Flow o transferencia). No pedimos tarjeta para la prueba.",
       },
       {
         question: "¿Cuánto demora en publicarse?",

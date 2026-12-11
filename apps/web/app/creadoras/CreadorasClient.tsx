@@ -2,6 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CITY_LANDINGS } from "../../lib/cities";
 import type { EscortLanding } from "../../lib/escortLandings";
+import {
+  formatClp,
+  trialText,
+  type BillingPublicServer,
+} from "../../lib/billingServer";
 
 /*
  * Landing del lado oferta (/creadoras, /trabajar-de-escort, /vender-contenido,
@@ -104,7 +109,7 @@ const steps = [
 ];
 
 const promoItems = [
-  "Todas las funciones activas sin costo",
+  "Todas las funciones activas durante la prueba",
   "Publicaciones y feed ilimitados",
   "Campañas y promoción incluidas",
 ];
@@ -113,11 +118,14 @@ export default function CreadorasClient({
   profiles = [],
   landing,
   related = [],
+  billing = null,
 }: {
   profiles?: PublicProfile[];
   /** Variante de landing: define eyebrow, H1, intro, bloque SEO y FAQ. */
   landing: EscortLanding;
   related?: RelatedLanding[];
+  /** Precio y prueba reales (GET /billing/public); null si no se pudo leer. */
+  billing?: BillingPublicServer | null;
 }) {
   const heroProfiles = profiles.filter((p) => p.avatarUrl).slice(0, 3);
   const communityProfiles = profiles.slice(0, 12);
@@ -154,7 +162,7 @@ export default function CreadorasClient({
 
             <span className="inline-flex items-center gap-2 rounded-full border border-fuchsia-400/25 bg-fuchsia-500/10 py-1 pl-1.5 pr-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-fuchsia-200">
               <span className="rounded-full bg-fuchsia-500 px-2 py-0.5 text-[10px] tracking-wider text-white">
-                Gratis
+                Prueba gratis
               </span>
               {landing.eyebrow}
             </span>
@@ -197,7 +205,9 @@ export default function CreadorasClient({
         >
           {[
             { value: "+300", label: "Ciudades en Chile" },
-            { value: "Gratis", label: "Membresía mensual" },
+            billing
+              ? { value: formatClp(billing.priceClp), label: "Al mes, tras la prueba gratis" }
+              : { value: "Gratis", label: "Prueba al registrarte" },
             { value: "24/7", label: "Tu perfil visible" },
           ].map((s, i) => (
             <div
@@ -219,7 +229,7 @@ export default function CreadorasClient({
             <div className="relative grid gap-6 md:grid-cols-[auto_1fr] md:items-center md:gap-10">
               <div>
                 <span className="inline-block rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                  Promoción de lanzamiento
+                  {billing && billing.trialDays > 0 ? `Prueba de ${billing.trialDays} días` : "Prueba"}
                 </span>
                 <div className="mt-3 font-display text-6xl font-extrabold uppercase leading-none text-emerald-300 sm:text-7xl">
                   Gratis
@@ -227,9 +237,12 @@ export default function CreadorasClient({
               </div>
               <div>
                 <p className="max-w-xl text-sm leading-relaxed text-white/65">
-                  Registra tu perfil hoy y accede a todas las funciones sin pagar
-                  nada. Sin letra chica, sin pruebas limitadas y sin cobros
-                  automáticos.
+                  Registra tu perfil y usa todas las funciones sin pagar durante{" "}
+                  {trialText(billing)}.{" "}
+                  {billing
+                    ? `Después la membresía cuesta ${formatClp(billing.priceClp)} al mes y la activas tú.`
+                    : "Después eliges si sigues con el plan mensual."}{" "}
+                  No pedimos tarjeta para la prueba.
                 </p>
                 <ul className="mt-4 grid gap-2 text-sm text-white/75 sm:grid-cols-3">
                   {promoItems.map((item) => (
