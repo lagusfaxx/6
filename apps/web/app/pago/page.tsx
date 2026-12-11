@@ -29,7 +29,9 @@ export default function PagoPage() {
   const { me } = useMe();
   const { status: sub, loading: subLoading, refetch: refetchSub } = useSubscriptionStatus();
 
-  const [tab, setTab] = useState<Tab>("pac");
+  // Abre en el pago único con Flow: es el más directo (paga y queda activa)
+  // y no pide dejar la tarjeta inscrita. El PAC sigue a un toque.
+  const [tab, setTab] = useState<Tab>("flow");
 
   // PAC subscription state
   const [pacBusy, setPacBusy] = useState(false);

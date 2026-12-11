@@ -5,6 +5,7 @@ import {
   type EscortLanding,
 } from "../lib/escortLandings";
 import { jsonLdString } from "../lib/jsonLd";
+import { fillBilling, getBillingPublicServer } from "../lib/billingServer";
 
 const SITE_URL = "https://uzeed.cl";
 const OG_IMAGE = `${SITE_URL}/brand/isotipo-new.png`;
@@ -139,7 +140,15 @@ export default async function EscortLandingPage({
 }: {
   landing: EscortLanding;
 }) {
-  const profiles = await fetchFeaturedProfiles();
+  const [profiles, billing] = await Promise.all([
+    fetchFeaturedProfiles(),
+    getBillingPublicServer(),
+  ]);
+  // Precio y prueba reales en el FAQ (y en su JSON-LD), desde /billing/public.
+  landing = {
+    ...landing,
+    faq: landing.faq.map((f) => ({ ...f, answer: fillBilling(f.answer, billing) })),
+  };
   const related = ESCORT_LANDINGS.filter((l) => l.slug !== landing.slug).map(
     (l) => ({ slug: l.slug, eyebrow: l.eyebrow, h1: l.h1 }),
   );
@@ -154,6 +163,7 @@ export default async function EscortLandingPage({
         profiles={profiles}
         landing={landing}
         related={related}
+        billing={billing}
       />
     </>
   );
