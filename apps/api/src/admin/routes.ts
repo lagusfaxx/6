@@ -2719,11 +2719,44 @@ adminRouter.get(
       prisma.message.count({ where }),
     ]);
 
+    /* Solicitudes de encuentro del hilo: el mensaje sólo guarda el id, así
+       que se adjunta el estado (aceptada, rechazada, vencida…) para que
+       moderación vea qué respondió la profesional y no sólo "Respuesta a la
+       solicitud". */
+    const encounterIds = Array.from(
+      new Set(
+        messagesDesc
+          .map((m) => /^ENCOUNTER_(?:REQUEST|RESULT):(.+)$/.exec(m.body)?.[1])
+          .filter((id): id is string => Boolean(id && isUUID(id))),
+      ),
+    );
+    const encounterRows = encounterIds.length
+      ? await prisma.encounterRequest.findMany({
+          where: { id: { in: encounterIds } },
+          select: {
+            id: true,
+            status: true,
+            asap: true,
+            date: true,
+            time: true,
+            place: true,
+            comuna: true,
+            comment: true,
+            respondedVia: true,
+            respondedAt: true,
+            expiresAt: true,
+            createdAt: true,
+          },
+        })
+      : [];
+    const encounters = Object.fromEntries(encounterRows.map((e) => [e.id, e]));
+
     return res.json({
       userA,
       userB,
       messages: messagesDesc.reverse(),
       total,
+      encounters,
     });
   }),
 );
