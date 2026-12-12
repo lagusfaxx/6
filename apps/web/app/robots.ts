@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { HOT_ORIGIN } from "../lib/hotHost";
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -34,6 +35,9 @@ export default function robots(): MetadataRoute.Robots {
         "/*?sort=*",
       ],
     },
-    sitemap: ["https://uzeed.cl/sitemap.xml", "https://uzeed.cl/videos/sitemap.xml"],
+    // Con Hot en su subdominio, el sitemap de video se declara en su robots.txt.
+    sitemap: HOT_ORIGIN
+      ? ["https://uzeed.cl/sitemap.xml"]
+      : ["https://uzeed.cl/sitemap.xml", "https://uzeed.cl/videos/sitemap.xml"],
   };
 }

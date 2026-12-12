@@ -1,3 +1,4 @@
+import { HOT_ORIGIN } from "./hotHost";
 /**
  * UZEED Videos: tipos, fetch del lado servidor (SSR para SEO) y utilidades
  * de formato/URLs compartidas entre páginas y componentes.
@@ -94,7 +95,8 @@ export function findTubeCategory(slug: string | null | undefined) {
   return TUBE_CATEGORIES.find((c) => c.slug === slug) || null;
 }
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://uzeed.cl").replace(/\/+$/, "");
+/** Origen de las URLs absolutas de Hot (JSON-LD, sitemaps): el subdominio si está activo. */
+export const SITE_URL = HOT_ORIGIN || (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://uzeed.cl").replace(/\/+$/, "");
 
 function serverApiBase(): string {
   return (process.env.API_URL_INTERNAL || process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || "https://api.uzeed.cl").replace(/\/+$/, "");

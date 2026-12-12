@@ -1747,6 +1747,9 @@ directoryRouter.get(
         /* Sólo el nombre de la estación, calculado del punto real: igual que
            en el detalle del perfil. */
         nearestMetro: publicMetro(nearestMetroStation(userLat, userLng)),
+        /* Tarifa base publicada (la misma que muestra la ficha). La usan las
+           landings de comuna para el rango de precios real. */
+        baseRate: typeof (u as any).baseRate === "number" && (u as any).baseRate > 0 ? (u as any).baseRate : null,
         createdAt: u.createdAt.toISOString(),
       };
     });
