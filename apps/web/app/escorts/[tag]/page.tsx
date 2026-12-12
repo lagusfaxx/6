@@ -42,10 +42,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const city = getCity(tag);
   if (city) {
     const seo = CITY_SEO[city.slug];
-    // Sin perfiles PROPIOS de la comuna (no basta con tener cerca), el título
-    // no promete "verificadas hoy" en ella: la página muestra las más
-    // cercanas con su distancia (ver DirectorySeoLinks).
-    const hasProfiles = await cityHasProfiles(city.lat, city.lng, city.name);
+    // Sin perfiles en la ciudad, el título no promete "verificadas hoy" en
+    // ella: la página muestra las más cercanas (ver DirectorySeoLinks).
+    const hasProfiles = await cityHasProfiles(city.lat, city.lng);
     const title = seo?.title && hasProfiles
       ? seo.title
       : hasProfiles
@@ -155,7 +154,6 @@ export default async function EscortsTagPage({ params }: Props) {
   const city = getCity(tag);
   if (city) {
     const seo = CITY_SEO[city.slug];
-    const hasOwn = await cityHasProfiles(city.lat, city.lng, city.name);
     return (
       <>
         <Suspense fallback={<DirectorySkeleton />}>
@@ -179,34 +177,17 @@ export default async function EscortsTagPage({ params }: Props) {
           <h2 className="text-xl font-bold text-white/80 mb-3">
             Escorts y Acompañantes en {city.name}
           </h2>
-          {hasOwn ? (
-            <>
-              <p className="mb-4">
-                Directorio de escorts y acompañantes verificadas en {city.name}
-                {city.region ? `, ${city.region}` : ""}. Encuentra perfiles con fotos
-                reales, contacto directo por WhatsApp y disponibilidad hoy. Filtra por
-                servicios, disponibilidad inmediata y atención a domicilio.
-              </p>
-              <p>
-                Todos los perfiles publicados en {city.name} son verificados. Explora
-                también escorts en otras ciudades de Chile como Santiago, Viña del Mar,
-                Valparaíso y Concepción desde UZEED.
-              </p>
-            </>
-          ) : (
-            <>
-              {/* Comuna sin escorts propias: nada de "verificadas en X". */}
-              <p className="mb-4">
-                Todavía no hay escorts publicadas en {city.name}
-                {city.region ? `, ${city.region}` : ""}. Más abajo están las más
-                cercanas, con la comuna de cada una y a cuántos kilómetros está.
-              </p>
-              <p>
-                Explora también escorts en otras ciudades de Chile como Santiago,
-                Viña del Mar, Valparaíso y Concepción desde UZEED.
-              </p>
-            </>
-          )}
+          <p className="mb-4">
+            Directorio de escorts y acompañantes verificadas en {city.name}
+            {city.region ? `, ${city.region}` : ""}. Encuentra perfiles con fotos
+            reales, contacto directo por WhatsApp y disponibilidad hoy. Filtra por
+            servicios, disponibilidad inmediata y atención a domicilio.
+          </p>
+          <p>
+            Todos los perfiles publicados en {city.name} son verificados. Explora
+            también escorts en otras ciudades de Chile como Santiago, Viña del Mar,
+            Valparaíso y Concepción desde UZEED.
+          </p>
         </section>
         {seo && <SeoCopySection seo={seo} />}
         {/* Perfiles renderizados en servidor para indexación */}

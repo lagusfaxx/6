@@ -66,95 +66,29 @@ async function fetchProfiles(params: Record<string, string>): Promise<ProfileSum
   }
 }
 
-/**
- * Parámetros de la lista de una landing de ciudad: sólo mujeres (las landings
- * /escorts/{comuna} son de escorts mujeres; hombres y trans tienen las suyas)
- * y `city`, que hace que la API ponga primero los perfiles de esa comuna.
- */
-function cityParams(lat: number, lng: number, radiusKm: number, cityName?: string): Record<string, string> {
+function cityParams(lat: number, lng: number, radiusKm: number): Record<string, string> {
   return {
     entityType: "professional",
     categorySlug: "escort",
     sort: "featured",
     limit: "30",
-    gender: "FEMALE",
     lat: String(lat),
     lng: String(lng),
     radiusKm: String(radiusKm),
-    ...(cityName ? { city: cityName } : {}),
   };
 }
 
-function normCity(value: string | null | undefined): string {
-  return (value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
-}
-
-/** ¿El perfil es de esa comuna? Mismo criterio que la API (matchesSelectedCity). */
-function inCity(profileCity: string | null | undefined, cityName: string): boolean {
-  const a = normCity(profileCity);
-  const b = normCity(cityName);
-  if (!a || !b) return false;
-  return a === b || a.includes(b) || b.includes(a);
-}
-
 /**
- * ¿Hay escorts publicadas EN la comuna (no sólo cerca)? Misma consulta que la
- * lista de la landing (el fetch se deduplica), para que el <title> y el texto
- * no prometan perfiles de la comuna que la página no tiene.
+ * ¿Hay escorts publicadas en la ciudad? Misma consulta que la lista de la
+ * landing (el fetch se deduplica), para que el <title> no prometa perfiles que
+ * la página no tiene.
  */
-export async function cityHasProfiles(lat: number, lng: number, cityName: string): Promise<boolean> {
-  const profiles = await fetchProfiles(cityParams(lat, lng, CITY_RADIUS_KM, cityName));
+export async function cityHasProfiles(lat: number, lng: number): Promise<boolean> {
+  const profiles = await fetchProfiles(cityParams(lat, lng, CITY_RADIUS_KM));
   // Si la API falla no cambiamos el título por un error pasajero.
-  if (profiles === null) return true;
-  return profiles.some((p) => inCity(p.city, cityName));
+  return profiles === null || profiles.length > 0;
 }
 
-function ProfileLinks({ profiles, withDistance }: { profiles: ProfileSummary[]; withDistance?: boolean }) {
-  return (
-    <ul className="flex flex-wrap gap-2">
-      {profiles.map((p) => (
-        <li key={p.id}>
-          <Link
-            href={cleanProfileHref({ id: p.id, username: p.username, serviceCategory: p.serviceCategory, name: p.displayName || p.username, city: p.city })}
-            className="inline-block rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-sm text-white/60 hover:text-fuchsia-300 hover:border-fuchsia-500/30 transition"
-          >
-            {p.displayName || p.username}
-            {p.city ? ` — ${p.city}` : ""}
-            {withDistance && typeof p.distance === "number" ? ` (a ${Math.round(p.distance)} km)` : ""}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * Landing de comuna: primero las escorts de la comuna y, aparte, las de los
- * alrededores con su distancia. Sin perfiles propios, se dice así y se listan
- * las más cercanas (NearbyProfiles).
- */
-async function CityProfiles({ heading, cityName, lat, lng }: { heading: string; cityName: string; lat: number; lng: number }) {
-  const profiles = await fetchProfiles(cityParams(lat, lng, CITY_RADIUS_KM, cityName));
-  if (profiles === null) return null;
-  const own = profiles.filter((p) => inCity(p.city, cityName));
-  if (own.length === 0) return <NearbyProfiles cityName={cityName} lat={lat} lng={lng} />;
-  const around = profiles
-    .filter((p) => !inCity(p.city, cityName) && typeof p.distance === "number")
-    .sort((a, b) => (a.distance as number) - (b.distance as number));
-
-  return (
-    <nav className="max-w-5xl mx-auto px-4 pb-8" aria-label={heading}>
-      <h2 className="text-lg font-bold text-white/70 mb-3">{heading}</h2>
-      <ProfileLinks profiles={own} />
-      {around.length > 0 && (
-        <>
-          <h2 className="text-lg font-bold text-white/70 mt-6 mb-3">Escorts cerca de {cityName}</h2>
-          <ProfileLinks profiles={around} withDistance />
-        </>
-      )}
-    </nav>
-  );
-}
 
 export default async function DirectorySeoLinks({
   heading,
@@ -166,10 +100,6 @@ export default async function DirectorySeoLinks({
   entityType = "professional",
   cityName,
 }: Props) {
-  if (cityName && typeof lat === "number" && typeof lng === "number") {
-    return <CityProfiles heading={heading} cityName={cityName} lat={lat} lng={lng} />;
-  }
-
   const params: Record<string, string> = {
     entityType,
     categorySlug,
@@ -186,7 +116,12 @@ export default async function DirectorySeoLinks({
 
   const profiles = await fetchProfiles(params);
   if (profiles === null) return null;
-  if (profiles.length === 0) return null;
+  if (profiles.length === 0) {
+    if (cityName && typeof lat === "number" && typeof lng === "number") {
+      return <NearbyProfiles cityName={cityName} lat={lat} lng={lng} />;
+    }
+    return null;
+  }
 
   return (
     <nav className="max-w-5xl mx-auto px-4 pb-8" aria-label={heading}>
@@ -245,7 +180,7 @@ async function NearbyProfiles({ cityName, lat, lng }: { cityName: string; lat: n
       <p className="text-sm text-white/60">
         ¿Eres escort en {cityName}?{" "}
         <Link href="/publicar-anuncio-escort" className="text-fuchsia-300 hover:underline">
-          Publica tu anuncio
+          Publica tu anuncio gratis
         </Link>{" "}
         y aparece primera en esta página.
       </p>
