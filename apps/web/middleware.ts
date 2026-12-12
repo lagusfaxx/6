@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { HOT_HOST, MAIN_ORIGIN, isHotPath } from "./lib/hotHost";
 
 const protectedPrefixes = ["/chat", "/chats", "/calificar", "/umate/account", "/umate/onboarding", "/admin", "/dashboard", "/cuenta", "/favoritos", "/wallet", "/videos/subir", "/videos/mis-videos"];
 
@@ -26,6 +27,32 @@ export async function middleware(req: NextRequest) {
       // Body not readable — continue with redirect anyway
     }
     return NextResponse.redirect(url, 303);
+  }
+
+  // UZEED Hot en su subdominio (apagado mientras NEXT_PUBLIC_HOT_HOST no exista).
+  if (HOT_HOST) {
+    const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "")
+      .split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
+    const onHot = host === HOT_HOST;
+    if (onHot) {
+      if (pathname === "/robots.txt" || pathname === "/sitemap.xml") {
+        const url = req.nextUrl.clone();
+        url.pathname = `/hot${pathname}`;
+        return NextResponse.rewrite(url);
+      }
+      if (pathname === "/") {
+        const url = req.nextUrl.clone();
+        url.pathname = "/videos";
+        return NextResponse.redirect(url, 301);
+      }
+      // Archivos estáticos (íconos, manifest, imágenes de /public): se sirven igual.
+      const isFile = /\.[a-z0-9]+$/i.test(pathname);
+      if (!isFile && !isHotPath(pathname)) {
+        return NextResponse.redirect(`${MAIN_ORIGIN}${pathname}${req.nextUrl.search}`, 301);
+      }
+    } else if (isHotPath(pathname) && pathname !== "/hot/robots.txt" && pathname !== "/hot/sitemap.xml") {
+      return NextResponse.redirect(`https://${HOT_HOST}${pathname}${req.nextUrl.search}`, 301);
+    }
   }
 
   const needsAuth = protectedPrefixes.some((prefix) => pathname.startsWith(prefix));

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import DirectoryPage from "../../../components/DirectoryPage";
-import DirectorySeoLinks, { cityHasProfiles } from "../../../components/DirectorySeoLinks";
+import DirectorySeoLinks, { cityHasProfiles, getCityStats, type CityStats } from "../../../components/DirectorySeoLinks";
 import { getCity } from "../../../lib/cities";
 import { CITY_SEO, getTagLanding, tagFilter, type SeoCopy } from "../../../lib/escortSearchLandings";
 import { TEMPLATE_TAG_SEO } from "../../../lib/escortSemrushSeo";
@@ -89,6 +89,79 @@ function breadcrumbJsonLd(name: string) {
   };
 }
 
+const clp = (n: number) => `$${n.toLocaleString("es-CL")}`;
+
+function listEs(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} y ${items[items.length - 1]}`;
+}
+
+/** Preguntas frecuentes armadas sólo con datos reales de la comuna. */
+function cityDataFaq(cityName: string, st: CityStats): SeoCopy["faq"] {
+  const faq: SeoCopy["faq"] = [
+    {
+      question: `¿Cuántas escorts hay en ${cityName}?`,
+      answer: `Hoy hay ${st.count} ${st.count === 1 ? "escort publicada" : "escorts publicadas"} en ${cityName} en UZEED. La lista se actualiza sola cuando una profesional publica, pausa o vence su perfil.`,
+    },
+  ];
+  if (st.rateMin != null && st.rateMax != null) {
+    faq.push({
+      question: `¿Cuánto cobra una escort en ${cityName}?`,
+      answer:
+        st.rateMin === st.rateMax
+          ? `La tarifa publicada en ${cityName} es de ${clp(st.rateMin)}. Cada profesional fija la suya; revisa la ficha antes de escribir.`
+          : `Las tarifas publicadas en ${cityName} van de ${clp(st.rateMin)} a ${clp(st.rateMax)}, con una mediana de ${clp(st.rateMedian!)} (${st.withRate} de ${st.count} perfiles publican tarifa). Cada profesional fija la suya.`,
+    });
+  }
+  if (st.sectors.length > 0) {
+    faq.push({
+      question: `¿En qué sectores de ${cityName} atienden?`,
+      answer: `Los perfiles de ${cityName} están cerca del metro ${listEs(st.sectors.map((x) => x.name))}. La ubicación exacta la acuerdas directamente con la profesional.`,
+    });
+  }
+  return faq;
+}
+
+/** Bloque de datos de la comuna (reemplaza al texto de plantilla). */
+function CityFacts({ cityName, region, st }: { cityName: string; region?: string; st: CityStats }) {
+  return (
+    <section className="max-w-4xl mx-auto px-4 pb-4 pt-8 text-white/60 text-sm leading-relaxed">
+      <h2 className="text-xl font-bold text-white/80 mb-3">Escorts en {cityName} hoy</h2>
+      <ul className="grid gap-2 sm:grid-cols-2">
+        <li>
+          <strong className="text-white/80">{st.count}</strong>{" "}
+          {st.count === 1 ? "escort publicada" : "escorts publicadas"} en {cityName}
+          {region ? `, ${region}` : ""}.
+        </li>
+        {st.rateMin != null && st.rateMax != null && (
+          <li>
+            Tarifas publicadas:{" "}
+            <strong className="text-white/80">
+              {st.rateMin === st.rateMax ? clp(st.rateMin) : `${clp(st.rateMin)} a ${clp(st.rateMax)}`}
+            </strong>
+            {st.withRate < st.count ? ` (${st.withRate} de ${st.count} publican tarifa)` : ""}.
+          </li>
+        )}
+        {st.ageMin != null && st.ageMax != null && (
+          <li>
+            Edades: {st.ageMin === st.ageMax ? `${st.ageMin} años` : `de ${st.ageMin} a ${st.ageMax} años`}.
+          </li>
+        )}
+        {st.sectors.length > 0 && (
+          <li>
+            Sectores: cerca del metro {listEs(st.sectors.map((x) => (x.count > 1 ? `${x.name} (${x.count})` : x.name)))}.
+          </li>
+        )}
+        {st.services.length > 0 && (
+          <li className="sm:col-span-2">
+            Servicios más publicados: {listEs(st.services.map((x) => `${x.name} (${x.count})`))}.
+          </li>
+        )}
+      </ul>
+    </section>
+  );
+}
+
 /** Texto, FAQ y enlaces relacionados de una landing con copy propio. */
 function SeoCopySection({ seo }: { seo: Pick<SeoCopy, "h1" | "paragraphs" | "faq" | "related"> }) {
   const faqJsonLd = {
@@ -155,7 +228,13 @@ export default async function EscortsTagPage({ params }: Props) {
   const city = getCity(tag);
   if (city) {
     const seo = CITY_SEO[city.slug];
-    const hasOwn = await cityHasProfiles(city.lat, city.lng, city.name);
+    const [hasOwn, stats] = await Promise.all([
+      cityHasProfiles(city.lat, city.lng, city.name),
+      getCityStats(city.lat, city.lng, city.name),
+    ]);
+    // Una sola FAQ por página: primero las respuestas con datos reales de la
+    // comuna y después las del copy propio, si lo hay.
+    const dataFaq = stats ? cityDataFaq(city.name, stats) : [];
     return (
       <>
         <Suspense fallback={<DirectorySkeleton />}>
@@ -173,49 +252,21 @@ export default async function EscortsTagPage({ params }: Props) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd(`Escorts en ${city.name}`)) }}
         />
-        {/* El texto de plantilla se mantiene siempre: las ciudades que ya
-            rankean lo hacen con él. El copy propio se suma debajo. */}
-        <section className="max-w-4xl mx-auto px-4 pb-12 pt-8 text-white/60 text-sm leading-relaxed">
-          <h2 className="text-xl font-bold text-white/80 mb-3">
-            Escorts y Acompañantes en {city.name}
-          </h2>
-          {hasOwn ? (
-            <>
-              <p className="mb-4">
-                Directorio de escorts y acompañantes verificadas en {city.name}
-                {city.region ? `, ${city.region}` : ""}. Encuentra perfiles con fotos
-                reales, contacto directo por WhatsApp y disponibilidad hoy. Filtra por
-                servicios, disponibilidad inmediata y atención a domicilio.
-              </p>
-              <p>
-                Todos los perfiles publicados en {city.name} son verificados. Explora
-                también escorts en otras ciudades de Chile como Santiago, Viña del Mar,
-                Valparaíso y Concepción desde UZEED.
-              </p>
-            </>
-          ) : (
-            <>
-              {/* Comuna sin escorts propias: nada de "verificadas en X". */}
-              <p className="mb-4">
-                Todavía no hay escorts publicadas en {city.name}
-                {city.region ? `, ${city.region}` : ""}. Más abajo están las más
-                cercanas, con la comuna de cada una y a cuántos kilómetros está.
-              </p>
-              <p>
-                Explora también escorts en otras ciudades de Chile como Santiago,
-                Viña del Mar, Valparaíso y Concepción desde UZEED.
-              </p>
-            </>
-          )}
-        </section>
-        {seo && <SeoCopySection seo={seo} />}
-        {/* Perfiles renderizados en servidor para indexación */}
+        {/* Perfiles de la comuna primero (o, si no tiene, las más cercanas
+            con distancia real e invitación a publicar). */}
         <DirectorySeoLinks
-          heading={`Escorts Destacadas en ${city.name}`}
+          heading={`Escorts en ${city.name}`}
           lat={city.lat}
           lng={city.lng}
           cityName={city.name}
         />
+        {hasOwn && stats && <CityFacts cityName={city.name} region={city.region} st={stats} />}
+        {/* Comuna sin perfiles propios: página corta y honesta, sin texto de
+            plantilla ni promesas de "verificadas en X". */}
+        {hasOwn && seo && <SeoCopySection seo={{ ...seo, faq: [...dataFaq, ...seo.faq] }} />}
+        {hasOwn && !seo && dataFaq.length > 0 && (
+          <SeoCopySection seo={{ h1: `Preguntas sobre escorts en ${city.name}`, paragraphs: [], faq: dataFaq, related: [] }} />
+        )}
       </>
     );
   }

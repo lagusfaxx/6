@@ -24,6 +24,12 @@ type ProfileSummary = {
   city?: string | null;
   serviceCategory?: string | null;
   distance?: number | null;
+  age?: number | null;
+  baseRate?: number | null;
+  availableNow?: boolean;
+  planExpired?: boolean;
+  serviceTags?: string[];
+  nearestMetro?: { name: string; lines?: string[] } | null;
 };
 
 /** Radio de una landing de ciudad: lo que cuenta como "en {ciudad}". */
@@ -60,7 +66,7 @@ async function fetchProfiles(params: Record<string, string>): Promise<ProfileSum
     });
     if (!res.ok) return null;
     const data = await res.json();
-    return (data?.results || []).slice(0, 30);
+    return data?.results || [];
   } catch {
     return null;
   }
@@ -76,7 +82,8 @@ function cityParams(lat: number, lng: number, radiusKm: number, cityName?: strin
     entityType: "professional",
     categorySlug: "escort",
     sort: "featured",
-    limit: "30",
+    // 120 (máximo de la API): alcanza para contar todas las de la comuna.
+    limit: "120",
     gender: "FEMALE",
     lat: String(lat),
     lng: String(lng),
@@ -106,7 +113,58 @@ export async function cityHasProfiles(lat: number, lng: number, cityName: string
   const profiles = await fetchProfiles(cityParams(lat, lng, CITY_RADIUS_KM, cityName));
   // Si la API falla no cambiamos el título por un error pasajero.
   if (profiles === null) return true;
-  return profiles.some((p) => inCity(p.city, cityName));
+  return profiles.some((p) => inCity(p.city, cityName) && !p.planExpired);
+}
+
+export type CityStats = {
+  count: number;
+  withRate: number;
+  rateMin: number | null;
+  rateMax: number | null;
+  rateMedian: number | null;
+  ageMin: number | null;
+  ageMax: number | null;
+  /** Estaciones de metro más cercanas a los perfiles, con cuántos hay en cada una. */
+  sectors: Array<{ name: string; count: number }>;
+  /** Servicios más publicados, con cuántos perfiles los ofrecen. */
+  services: Array<{ name: string; count: number }>;
+};
+
+function topCounts(values: string[], max: number): Array<{ name: string; count: number }> {
+  const m = new Map<string, number>();
+  for (const v of values) m.set(v, (m.get(v) || 0) + 1);
+  return [...m.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "es"))
+    .slice(0, max);
+}
+
+/**
+ * Datos reales de la comuna, calculados de los perfiles publicados en ella
+ * (misma consulta que la lista; el fetch se deduplica). null si la API falla
+ * o la comuna no tiene perfiles propios.
+ */
+export async function getCityStats(lat: number, lng: number, cityName: string): Promise<CityStats | null> {
+  const profiles = await fetchProfiles(cityParams(lat, lng, CITY_RADIUS_KM, cityName));
+  if (!profiles) return null;
+  const own = profiles.filter((p) => inCity(p.city, cityName) && !p.planExpired);
+  if (own.length === 0) return null;
+  const rates = own
+    .map((p) => p.baseRate)
+    .filter((n): n is number => typeof n === "number" && n > 0)
+    .sort((a, b) => a - b);
+  const ages = own.map((p) => p.age).filter((n): n is number => typeof n === "number" && n >= 18);
+  return {
+    count: own.length,
+    withRate: rates.length,
+    rateMin: rates.length ? rates[0] : null,
+    rateMax: rates.length ? rates[rates.length - 1] : null,
+    rateMedian: rates.length ? rates[Math.floor((rates.length - 1) / 2)] : null,
+    ageMin: ages.length ? Math.min(...ages) : null,
+    ageMax: ages.length ? Math.max(...ages) : null,
+    sectors: topCounts(own.map((p) => p.nearestMetro?.name).filter((n): n is string => Boolean(n)), 6),
+    services: topCounts(own.flatMap((p) => p.serviceTags || []), 6),
+  };
 }
 
 function ProfileLinks({ profiles, withDistance }: { profiles: ProfileSummary[]; withDistance?: boolean }) {
@@ -136,11 +194,12 @@ function ProfileLinks({ profiles, withDistance }: { profiles: ProfileSummary[]; 
 async function CityProfiles({ heading, cityName, lat, lng }: { heading: string; cityName: string; lat: number; lng: number }) {
   const profiles = await fetchProfiles(cityParams(lat, lng, CITY_RADIUS_KM, cityName));
   if (profiles === null) return null;
-  const own = profiles.filter((p) => inCity(p.city, cityName));
+  const own = profiles.filter((p) => inCity(p.city, cityName) && !p.planExpired);
   if (own.length === 0) return <NearbyProfiles cityName={cityName} lat={lat} lng={lng} />;
   const around = profiles
-    .filter((p) => !inCity(p.city, cityName) && typeof p.distance === "number")
-    .sort((a, b) => (a.distance as number) - (b.distance as number));
+    .filter((p) => !inCity(p.city, cityName) && !p.planExpired && typeof p.distance === "number")
+    .sort((a, b) => (a.distance as number) - (b.distance as number))
+    .slice(0, 20);
 
   return (
     <nav className="max-w-5xl mx-auto px-4 pb-8" aria-label={heading}>
@@ -184,7 +243,7 @@ export default async function DirectorySeoLinks({
   if (filter) Object.assign(params, tagFilterParams(filter));
   else if (tag) params.profileTags = tag;
 
-  const profiles = await fetchProfiles(params);
+  const profiles = (await fetchProfiles(params))?.slice(0, 30) ?? null;
   if (profiles === null) return null;
   if (profiles.length === 0) return null;
 
@@ -214,8 +273,9 @@ export default async function DirectorySeoLinks({
  */
 async function NearbyProfiles({ cityName, lat, lng }: { cityName: string; lat: number; lng: number }) {
   const nearby = ((await fetchProfiles(cityParams(lat, lng, NEARBY_RADIUS_KM))) ?? [])
-    .filter((p) => typeof p.distance === "number")
-    .sort((a, b) => (a.distance as number) - (b.distance as number));
+    .filter((p) => typeof p.distance === "number" && !p.planExpired)
+    .sort((a, b) => (a.distance as number) - (b.distance as number))
+    .slice(0, 12);
 
   return (
     <section className="max-w-5xl mx-auto px-4 pb-8" aria-label={`Escorts cerca de ${cityName}`}>

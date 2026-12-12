@@ -44,12 +44,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const description = seoDescription(v);
   const image = resolveMediaUrl(v.thumbnailUrl) || undefined;
   const hidden = v.source === "uzeed" && v.status && v.status !== "PUBLISHED";
+  /* Videos externos (embebidos de otros sitios): no se indexan. Google trata
+     las páginas que sólo envuelven el video de otro sitio como contenido
+     copiado (scraped content); sólo se indexa lo subido a UZEED. */
+  const external = v.source !== "uzeed";
   return {
     title: v.title.slice(0, 70),
     description,
     keywords: v.tags.slice(0, 10),
     alternates: { canonical: path },
-    robots: hidden ? { index: false, follow: false } : { index: true, follow: true, "max-video-preview": -1, "max-image-preview": "large" } as any,
+    robots: hidden ? { index: false, follow: false } : external ? { index: false, follow: true } : { index: true, follow: true, "max-video-preview": -1, "max-image-preview": "large" } as any,
     openGraph: {
       type: "video.other",
       url: path,
@@ -81,7 +85,8 @@ export default async function WatchPage({ params }: Props) {
   const uploadDate = v.publishedAt || new Date().toISOString();
 
   const ld = [
-    {
+    // VideoObject sólo para lo subido a UZEED (los externos van con noindex).
+    ...(v.source === "uzeed" ? [{
       "@context": "https://schema.org",
       "@type": "VideoObject",
       name: v.title,
@@ -103,7 +108,7 @@ export default async function WatchPage({ params }: Props) {
         ? { author: { "@type": "Person", name: v.uploader.displayName || v.uploader.username, url: `${SITE_URL}${channelHref(v.uploader.username)}` } }
         : {}),
       publisher: { "@type": "Organization", name: "UZEED", logo: { "@type": "ImageObject", url: `${SITE_URL}/brand/isotipo-new.png` } },
-    },
+    }] : []),
     {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",

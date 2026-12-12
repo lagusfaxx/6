@@ -9,6 +9,7 @@ import { cafeHref, cafesForComuna, fetchCafeDirectory } from "../lib/cafes";
 import { MOTEL_OWNER_LANDINGS } from "../lib/motelOwnerLandings";
 import { TUBE_CATEGORIES, channelHref, videoHref } from "../lib/tube";
 import { HOT_LANDINGS } from "../lib/hotLandings";
+import { HOT_ORIGIN } from "../lib/hotHost";
 
 type ProfessionalItem = {
   id?: string | null;
@@ -218,17 +219,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // ── UZEED Videos: portada, categorías, canales y videos propios ──
   // Los videos externos (API) no van: el sitemap de video
   // (/videos/sitemap.xml) y este listan sólo lo subido en UZEED.
-  add("/videos", "hourly", 0.9);
-  // Landings por búsqueda fuerte ("porno chileno", "xxx chile", "packs chile"…).
-  for (const l of HOT_LANDINGS) add(`/${l.slug}`, "daily", 0.9);
-  for (const c of TUBE_CATEGORIES) add(`/videos/categoria/${c.slug}`, "daily", 0.8);
-  const tube = await getTubeSitemap();
-  for (const v of tube.videos) add(videoHref(v), "weekly", 0.7, new Date(v.updatedAt));
-  for (const u of tube.channels) add(channelHref(u), "daily", 0.6);
-  // Fotos (pestaña de UZEED Hot): portada y categorías. Los álbumes vienen de
-  // un proveedor externo y no se listan uno por uno.
-  add("/fotos", "hourly", 0.85);
-  for (const c of TUBE_CATEGORIES) add(`/fotos/categoria/${c.slug}`, "daily", 0.75);
+  // Con el subdominio Hot activo estas URLs van en su propio sitemap
+  // (/hot/sitemap.xml, servido como hot.uzeed.cl/sitemap.xml).
+  if (!HOT_ORIGIN) {
+    add("/videos", "hourly", 0.9);
+    // Landings por búsqueda fuerte ("porno chileno", "xxx chile", "packs chile"…).
+    for (const l of HOT_LANDINGS) add(`/${l.slug}`, "daily", 0.9);
+    for (const c of TUBE_CATEGORIES) add(`/videos/categoria/${c.slug}`, "daily", 0.8);
+    const tube = await getTubeSitemap();
+    for (const v of tube.videos) add(videoHref(v), "weekly", 0.7, new Date(v.updatedAt));
+    for (const u of tube.channels) add(channelHref(u), "daily", 0.6);
+    // Fotos (pestaña de UZEED Hot): portada y categorías. Los álbumes vienen de
+    // un proveedor externo y no se listan uno por uno.
+    add("/fotos", "hourly", 0.85);
+    for (const c of TUBE_CATEGORIES) add(`/fotos/categoria/${c.slug}`, "daily", 0.75);
+  }
 
   // ── Contenido dinámico ──
   // /live es un redirect temporal a live.uzeed.cl: no va al sitemap.
