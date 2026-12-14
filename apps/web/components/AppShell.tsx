@@ -33,6 +33,10 @@ const PresenceHeartbeat = dynamic(
   () => import("./PresenceHeartbeat"),
   { ssr: false },
 );
+/* Anuncios de ExoClick fuera de Hot: popunder en las tarjetas de perfil y
+   pantalla al tocar WhatsApp. Se cargan después del primer pintado. */
+const SitePopunder = dynamic(() => import("./ads/HotPopunder"), { ssr: false });
+const ContactAdGate = dynamic(() => import("./ads/ContactAdGate"), { ssr: false });
 
 /**
  * Controla cuándo se muestra el chrome (Nav + layout).
@@ -267,6 +271,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <TopHeader />
             {deferredReady && <PushNotificationsManager />}
             {deferredReady && <PresenceHeartbeat />}
+            {deferredReady && <SitePopunder />}
+            {deferredReady && <ContactAdGate />}
             {/* La conversación y las secciones tienen su propia flecha. */}
             {!isHome && !isCercaRoute && !isChatThreadRoute && !hasOwnBackButton && (
               <BackButton />

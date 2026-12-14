@@ -5,8 +5,8 @@ import useAdZone from "./useAdZone";
 import { useDiscreet } from "../DiscreetProvider";
 
 /**
- * Popunder de ExoClick para la sección Hot: uno cada 2 toques en videos o
- * fotos (elementos marcados con `data-pop`).
+ * Popunder de ExoClick: uno cada 2 toques en los elementos marcados con
+ * `data-pop` (videos y fotos de Hot, tarjetas de perfil de los listados).
  *
  * Se usa el código "Remote Script" de la zona (variables ad_* +
  * a.pemsrv.com/popunder1000.js) con disparo por clase (ad_trigger_method = 2,
@@ -95,7 +95,8 @@ export default function HotPopunder() {
       clear();
       const el = (e.target as Element | null)?.closest?.("[data-pop]");
       if (!el) return;
-      const marked = (readCount() + 1) % EVERY === 0;
+      // data-pop="always": en cada toque (el tope de ExoClick sigue mandando).
+      const marked = el.getAttribute("data-pop") === "always" || (readCount() + 1) % EVERY === 0;
       if (marked) el.classList.add(TRIGGER_CLASS);
       // Si el toque no termina en clic (deslizó la pantalla), se descarta.
       pending = { el, marked, timer: window.setTimeout(clear, 1500) };

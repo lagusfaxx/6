@@ -10,7 +10,7 @@ import { requireAdmin } from "../auth/middleware";
  * Un espacio sin zoneid no se muestra.
  */
 
-export const AD_SLOTS = ["homeFeed", "homeCamsDesktop", "homeCamsMobile", "listing", "stories", "liveGate", "profile", "videoPreroll", "popunder"] as const;
+export const AD_SLOTS = ["homeFeed", "homeCamsDesktop", "homeCamsMobile", "listing", "stories", "liveGate", "profile", "videoPreroll", "popunder", "contactGate"] as const;
 export type AdSlotName = (typeof AD_SLOTS)[number];
 
 const ENABLED_KEY = "ads_enabled";
@@ -22,6 +22,9 @@ const DEFAULT_ZONES: Partial<Record<AdSlotName, string>> = { homeFeed: "6095358"
   liveGate: "6097032",
   /* Mientras no tenga zona propia, usa la de listados. */
   profile: "6095382",
+  /* Pantalla al tocar WhatsApp: mientras no tenga zona propia, usa la del
+     paso a En Vivo (mismo formato 300x250). */
+  contactGate: "6097032",
   /* videoPreroll (In-Stream / VAST) y popunder no tienen zona de fábrica:
      se activan al pegar su zoneid en /admin/anuncios. */
 };

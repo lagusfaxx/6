@@ -1144,6 +1144,7 @@ export default function ProfileDetailView({
                   <>
                     <a
                       href={formatWhatsAppUrl(professional.phone)}
+                      data-contact-ad
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() =>
@@ -1740,6 +1741,7 @@ export default function ProfileDetailView({
               </a>
               <a
                 href={formatWhatsAppUrl(professional.phone)}
+                data-contact-ad
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => trackAction("whatsapp_click", professional.id, { source: "profile_detail_sticky", displayName: professional.name })}

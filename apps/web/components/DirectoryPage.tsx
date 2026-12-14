@@ -26,8 +26,8 @@ import type { TagFilter } from "../lib/escortSearchLandings";
 import { StoriesSkeleton } from "./DirectorySkeleton";
 function listingAdAfter(index: number) {
   const n = index + 1;
-  if (n < 8 || (n - 8) % 16 !== 0) return false;
-  return (n - 8) / 16 < 6;
+  if (n < 6 || (n - 6) % 10 !== 0) return false;
+  return (n - 6) / 10 < 8;
 }
 
 const MapboxMap = dynamic(() => import("./MapboxMap"), { ssr: false });
@@ -220,6 +220,7 @@ function ProfileCard({
     <div
       ref={cardRef}
       onClick={handleCardClick}
+      data-pop={entityType === "professional" ? "" : undefined}
       className={`uzeed-premium-card uzeed-card-feed group relative flex flex-col cursor-pointer ${tierClass} ${expired ? "grayscale" : ""}`}
     >
       {/* Cover / hero photo with shimmer effect */}
@@ -925,7 +926,7 @@ export default function DirectoryPage({
                   </div>
                 )}
                 <ProfileCard p={p} entityType={entityType} categorySlug={categorySlug} onOpenModal={setPreviewProfile} />
-                {/* Publicidad: fila completa tras el perfil 8 y cada 16, máx. 6.
+                {/* Publicidad: fila completa tras el perfil 6 y cada 10, máx. 8.
                     Arriba quedan las Destacadas y Subir al top, que pagan. */}
                 {entityType === "professional" && listingAdAfter(i) && i < displayed.length - 1 && (
                   <AdSlot slot="listing" width={300} height={250} fluid className="col-span-full my-2" />
