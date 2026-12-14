@@ -33,12 +33,57 @@ type ThreadMessage = {
   readAt: string | null;
 };
 
+type AdminEncounter = {
+  id: string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "EXPIRED" | "CANCELLED";
+  asap: boolean;
+  date: string | null;
+  time: string | null;
+  place: string;
+  comuna: string | null;
+  comment: string | null;
+  respondedVia: "WHATSAPP" | "APP" | null;
+  respondedAt: string | null;
+  expiresAt: string;
+  createdAt: string;
+};
+
 type ThreadData = {
   userA: ChatUser;
   userB: ChatUser;
   messages: ThreadMessage[];
   total: number;
+  encounters?: Record<string, AdminEncounter>;
 };
+
+const ENCOUNTER_STATUS: Record<AdminEncounter["status"], string> = {
+  PENDING: "⏳ Pendiente",
+  ACCEPTED: "✅ Aceptada",
+  REJECTED: "❌ Rechazada",
+  EXPIRED: "⌛ Vencida sin respuesta",
+  CANCELLED: "🚫 Cancelada por el cliente",
+};
+
+/**
+ * Detalle de una solicitud de encuentro para moderación: qué pidió el
+ * cliente y qué pasó (aceptada, rechazada o vencida, y por dónde respondió).
+ * El mensaje sólo guarda el id; sin esto el panel decía "Respuesta a la
+ * solicitud" también cuando la profesional nunca respondió.
+ */
+function encounterDetail(body: string, encounters?: Record<string, AdminEncounter>): string | null {
+  const m = /^ENCOUNTER_(REQUEST|RESULT):(.+)$/.exec(body);
+  if (!m) return null;
+  const e = encounters?.[m[2]];
+  if (!e) return encounterPreview(body);
+  if (m[1] === "REQUEST") {
+    const when = e.asap ? "lo antes posible" : [e.date, e.time].filter(Boolean).join(" ") || "sin fecha";
+    const where = e.place === "DOMICILIO" ? `a domicilio${e.comuna ? ` (${e.comuna})` : ""}` : "en su lugar";
+    return `📅 Solicitud de encuentro: ${when}, ${where}${e.comment ? `\n💬 ${e.comment}` : ""}\nEstado: ${ENCOUNTER_STATUS[e.status]}`;
+  }
+  const via = e.respondedVia === "WHATSAPP" ? " por WhatsApp" : e.respondedVia === "APP" ? " desde la app" : "";
+  const auto = e.status === "EXPIRED" ? " (mensaje automático: la profesional no respondió)" : "";
+  return `📅 Resultado: ${ENCOUNTER_STATUS[e.status]}${via}${auto}`;
+}
 
 const PAGE_SIZE = 30;
 const THREAD_PAGE = 200;
@@ -155,7 +200,12 @@ export default function AdminChatsPage() {
       );
       setThread((prev) =>
         prev
-          ? { ...prev, messages: [...res.messages, ...prev.messages], total: res.total }
+          ? {
+              ...prev,
+              messages: [...res.messages, ...prev.messages],
+              total: res.total,
+              encounters: { ...prev.encounters, ...res.encounters },
+            }
           : res,
       );
     } catch {
@@ -363,7 +413,7 @@ export default function AdminChatsPage() {
                                 </a>
                               ) : (
                                 <p className="whitespace-pre-wrap break-words text-sm text-white/90">
-                                  {encounterPreview(m.body) ?? m.body}
+                                  {encounterDetail(m.body, thread.encounters) ?? m.body}
                                 </p>
                               )}
                               <p className="mt-1 text-right text-[9px] text-white/30">
