@@ -475,6 +475,7 @@ export default function ProfilePreviewModal({ profile, onClose }: Props) {
                   {fullProfile?.phone && (
                     <a
                       href={formatWhatsAppUrl(fullProfile.phone, fullProfile.displayName || profile.displayName)}
+                      data-contact-ad
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => {
